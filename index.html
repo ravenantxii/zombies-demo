@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v19</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v20</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -25,9 +25,9 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 </style></head><body>
 <canvas id="gl" style="image-rendering:pixelated;cursor:none"></canvas>
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
-<div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v19 · ตัวละคร: กำลังโหลด…</div>
+<div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v20 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v19 โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v20 โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -49,16 +49,21 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <label><input type="checkbox" id="o_magnet"> ดูดเข้าหาส่วนที่เล็งเบาๆ</label>
 <label><input type="checkbox" id="o_lock"> ล็อกเป้าอ่อน (ค้าง 0.15 วิ, สะบัดเมาส์หลุด)</label>
 <label><input type="checkbox" id="o_shotDbg"> แสดงเส้นทางกระสุน</label>
-<label><input type="checkbox" id="o_aimWalk"> ทดลอง: เดินช้าขณะเล็งได้ (WASD)</label>
-<label>กล้อง <select id="camS" class="sel"><option value="fixed">ตายตัว ไม่หมุน (กฎ 04 ซ6)</option><option value="shoulder">ทดลอง: เดินมุมปกติ กดเล็ง = มุมข้ามไหล่ (เลื่อนเมาส์ซ้าย/ขวา = หันตัวพร้อมกล้อง)</option><option value="cctv">ทดลอง: กล้องวงจรปิดแบบ RE เก่า (หลายมุมตายตัว ข้ามโซนตัดภาพ · กดเล็ง = ข้ามไหล่)</option><option value="follow">ทดลอง: หมุนตามทิศที่มอง (เลื่อนเมาส์ไปข้างไหน ภาพหมุนไปทางนั้น · W เดินไปข้างหน้าจอ)</option></select></label>
+<label>กล้อง <select id="camS" class="sel"><option value="fixed">ตายตัว ไม่หมุน (กฎ 04 ซ6)</option><option value="shoulder">ทดลอง: เดินมุมปกติ กดเล็ง = มุมข้ามไหล่ (เลื่อนเมาส์ซ้าย/ขวา = หันตัวพร้อมกล้อง)</option><option value="follow">ทดลอง: หมุนตามทิศที่มอง (เลื่อนเมาส์ไปข้างไหน ภาพหมุนไปทางนั้น · W เดินไปข้างหน้าจอ)</option></select></label>
+<label>ทดลอง: มุมกล้องเอียง <input type="range" id="tiS" min="-45" max="45" step="5" style="width:120px;height:auto"> <b id="tiV"></b>° <small>(0 = ตรง ตามกฎ)</small></label>
+<p style="margin:2px 0 6px"><button class="sm" data-tilt="0">ตรง 0°</button> <button class="sm" data-tilt="20">เอียง 20°</button> <button class="sm" data-tilt="30">เอียง 30°</button> <button class="sm" data-tilt="45">เอียง 45°</button> <button class="sm" data-tilt="-30">เอียงอีกข้าง 30°</button></p>
 <label>ระยะกล้อง <input type="range" id="cdS" min="9" max="17" step="0.5" style="width:150px;height:auto"> <b id="cdV"></b> ม.</label>
 <label>ระยะกล้องข้ามไหล่ <input type="range" id="sdS" min="1" max="4.2" step="0.1" style="width:150px;height:auto"> <b id="sdV"></b> ม.</label>
 <label>ซอมบี้ตอนเริ่ม <input type="range" id="znS" min="0" max="6" step="1" style="width:150px;height:auto"> <b id="znV"></b> ตัว (เริ่มรอบใหม่)</label>
+<label><input type="checkbox" id="o_endless"> ซอมบี้ไม่จำกัด เดินมาเรื่อยๆ (ทดสอบ)</label>
+<label>&nbsp;&nbsp;มาทุก <input type="range" id="egS" min="2" max="20" step="1" style="width:110px;height:auto"> <b id="egV"></b> วิ</label>
+<label>&nbsp;&nbsp;มีพร้อมกันสูงสุด <input type="range" id="emS" min="3" max="30" step="1" style="width:90px;height:auto"> <b id="emV"></b> ตัว</label>
 <label><input type="checkbox" id="o_fs"> บังคับเต็มจอ + ล็อกเมาส์ไว้ในเกม (Esc = พัก)</label>
 <p style="margin-top:14px">เพิ่มซอมบี้ (เดินมาจากลานด้านนอก):</p>
 <p><button id="add_walker" class="sm">เดินช้า</button> <button id="add_fast" class="sm">เดินไว</button> <button id="add_crawler" class="sm">คลาน</button></p>
 <p><button id="chkB" class="sm" style="background:#2f5d46">ตรวจบัคฉากอัตโนมัติ (ทั้งแผนที่)</button> <span class="keys">F9 = ตรวจตรงจุดที่ยืน</span></p>
 </div></div>
+<p class="keys">กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก · เดินช้าขณะเล็งได้ (มาตรฐานแล้ว)</p>
 <p class="keys">WASD เดิน · Shift วิ่ง · C ย่อ · Z หมอบคลาน · คลิกขวาค้าง เล็ง · คลิกซ้าย ยิง/ฟาด · 1-4 อาวุธ (ปืนพก ลูกซอง AK ไม้เบสบอล) · R รีโหลด · F ผลัก/กระทืบ/ผลักประตูค้าง · Q ปิดประตู · E ใช้/เปิด/ค้น/เก็บ (ค้าง E เคลียร์เศษกระจก) · Space ปีน/ข้าม/กระโดดลง · T ไฟฉาย · Y คบไฟ · B พันแผล · X ปาหิน · V ตะโกนล่อ · I กระเป๋า · G ฟิลเตอร์ · M เสียง · H ปุ่มทั้งหมด · Tab แผงนี้</p>
 <button id="go">เริ่ม</button> <button id="cont" class="hide" style="background:#3a4246;color:#e6e0d2">เล่นต่อ</button></div></div>
 <div id="lockov" class="ov hide"><div class="box" style="text-align:center"><h1>พักเกม</h1><p>เมาส์หลุดจากเกม (กด Esc หรือสลับหน้าต่าง)</p><button id="relock">คลิกเพื่อเล่นต่อ (เต็มจอ + ล็อกเมาส์)</button> <button id="lockpanel" style="background:#3a4246;color:#e6e0d2">เปิดแผงตั้งค่า</button></div></div>
@@ -4126,7 +4131,7 @@ function __getText(p) { return __getAB(p).then(a => new TextDecoder().decode(a))
 const cv = document.getElementById('c'), G0 = cv.getContext('2d'), W = 1280, H = 720;
 // pixel-art look: the 3D scene is rendered at 1/PX resolution, colours posterised with a Bayer dither, then scaled up nearest-neighbour
 let GRADE = 2; try { const v = localStorage.getItem('tdp_grade8'); if (v !== null) GRADE = +v; } catch (_) { }   // default = 3. teal-orange (user's standard, 2026-12-10)   // colour grade on/off (see pixelate)
-let PX = 2; let g = G0;
+const PX = 2; let g = G0;
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FLR = 3.0; let HC = 2.8;                 // floor-to-floor 3.0 m, ceiling 2.8 m (rule 02 ง10); the test warehouse is 4.5 m
 // v11 (2026-12-14): two test sites. 'wh' = real-size test warehouse 18 x 12 m with a yard (rule 07 ช7, user card 2026-12-14), 'shop' = the v10 shophouse.
@@ -4143,33 +4148,16 @@ function boxDepth(b) { let d0 = 1e9, d1 = -1e9, l0 = 1e9, l1 = -1e9; for (const 
 const CUT_KINDS = { wall: 1, part: 1, sill: 1, window: 1, door: 1, facade: 1 };
 let SH = 0, SHY = 0, SHP = null, SHdx = 0, SHPI = 0, SHdy = 0;   // v14 shoulder view: blend 0..1, its yaw, the 3D point picked when aim started; v18: its pitch (+ = looking down) and the mouse's up/down
 const SHPI_MIN = -40 * Math.PI / 180, SHPI_MAX = 72 * Math.PI / 180;   // v18: look up to 40 deg, down to 72 deg (a crawler at your feet)
-const shMode = () => OPT.cam === 'shoulder' || OPT.cam === 'cctv';   // v19: the CCTV test camera also goes over the shoulder when aiming
+const shMode = () => OPT.cam === 'shoulder';
 const shAiming = () => shMode() && player && player.aim && SH > .9;
-const camTurned = () => OPT.cam === 'follow' || (shMode() && SH > .3);
-// v19 CCTV test camera (user card 2026-12-15 "ทำเป็นสวิตช์ทดลองก่อน", rule 04 ซ6 note): old-RE fixed cameras, one per area, hard cut when you cross into
-// another area (.35 m hysteresis so standing on a border does not flicker). eye = where the camera hangs, at = what it looks at. Outside any area = normal camera.
-const CCTV = { wh: [
-    { n: 'โกดังฝั่งตะวันตก', f: 0, x0: 0, x1: 9, y0: 0, y1: 8.3, eye: [9.6, .3, 4.1], at: [3.2, 5.6, .4] },
-    { n: 'โกดังฝั่งตะวันออก', f: 0, x0: 9, x1: 18, y0: 0, y1: 8.3, eye: [8.4, .3, 4.1], at: [14.6, 5.2, .4] },
-    { n: 'โกดังแถวหลัง', f: 0, x0: 0, x1: 11.1, y0: 8.3, y1: 12, eye: [.35, 7.6, 4.1], at: [7, 11, .3] },
-    { n: 'ห้องน้ำ', f: 0, x0: 11.3, x1: 13.3, y0: 9.5, y1: 12, eye: [11.45, 9.65, 2.85], at: [12.9, 11.7, .2] },
-    { n: 'ออฟฟิศ', f: 0, x0: 13.5, x1: 18, y0: 8.5, y1: 12, eye: [13.65, 8.65, 2.85], at: [16.8, 11.3, .3] },
-    { n: 'ซอยฝั่งตะวันตก', f: 0, x0: -4, x1: 0, y0: -.5, y1: 16, eye: [-3.6, -3.6, 3.6], at: [-1.8, 7, 0] },
-    { n: 'ลานหน้า', f: 0, x0: -4, x1: 22, y0: -4, y1: -.5, eye: [-3.7, -.2, 3.4], at: [8, -2.2, 0] },
-    { n: 'ซอยฝั่งตะวันออก', f: 0, x0: 18, x1: 22, y0: -.5, y1: 16, eye: [21.6, -3.6, 3.6], at: [19.8, 7, 0] },
-    { n: 'ลานหลัง', f: 0, x0: 0, x1: 18, y0: 12, y1: 16, eye: [21.7, 15.7, 3.6], at: [7, 13.6, 0] } ],
-  shop: [
-    { n: 'ชั้นล่าง', f: 0, x0: 0, x1: 4, y0: 0, y1: 7, eye: [3.75, .25, 2.6], at: [1.4, 5.2, .3] },
-    { n: 'ชั้นบน', f: 1, x0: 0, x1: 4, y0: 0, y1: 7, eye: [3.75, .25, 3.0 + 2.6], at: [1.4, 5.2, 3.3] } ] };
-let CC_CUR = null;
-function cctvCam(p) { const list = CCTV[MAP_ID] || [], f = showFloor(p), inZ = (z, m) => z.f === f && p.x > z.x0 - m && p.x < z.x1 + m && p.y > z.y0 - m && p.y < z.y1 + m;
-  if (!(CC_CUR && inZ(CC_CUR, .35))) CC_CUR = list.find(z => inZ(z, 0)) || null; const z = CC_CUR; if (!z) return null;
-  const dx = z.at[0] - z.eye[0], dy = z.at[1] - z.eye[1], dz = z.at[2] - z.eye[2], hd = Math.hypot(dx, dy);
-  return { x: z.at[0], y: z.at[1], z: z.at[2], yaw: Math.atan2(-dx, dy), pitch: Math.atan2(-dz, hd), dist: Math.hypot(hd, dz), z0: z }; }
-let CC_REF = null;   // camera yaw the WASD keys are read against; kept while a key stays held across a cut (RE style, 04 ฉ4)
+const camTurned = () => OPT.cam === 'follow' || (shMode() && SH > .3) || tiltOn();   // v20: a tilted view also turns a side wall toward the camera, so camera-side walls drop to ledges (04 ซ1)
+// v20: the v19 CCTV test camera was removed (user 2026-12-15 "มุมกล้องแบบวงจรปิดไม่ผ่าน ตัดออกได้เลย").
+// v20 tilted-camera trial (user 2026-12-15 "ลองทำมุมกล้องเอียง"; test toggle, rule 04 ซ6 default yaw 0 unchanged): OPT.tilt = view yaw in degrees (0 = straight, the rule).
+const tiltRad = () => (+OPT.tilt || 0) * Math.PI / 180, tiltOn = () => OPT.cam !== 'follow' && Math.abs(+OPT.tilt || 0) > .5;
 function camCut(b) { if (!camTurned() || !CUT_KINDS[b.kind] || b.z1 - b.z0 < 1 || !player) return false;
   if (SH > .5) return segBox(C.x, C.y, C.z, player.x, player.y, player.z + 1.2, b, .12);   // v17 real 3D: near the shoulder only a wall that really stands between the eye and the body is cut
-  const [, d1] = boxDepth(b); return d1 < depthOf(player.x, player.y) - .3; }
+  const [d0, d1] = boxDepth(b); if (tiltOn() && SH < .5) return (d0 + d1) / 2 < depthOf(player.x, player.y) - .3;   // v20 tilted view: an outer wall runs diagonally across the depth, so judge it by its middle
+  return d1 < depthOf(player.x, player.y) - .3; }
 function segBox(ax, ay, az, bx, by, bz, b, pad) { let t0 = 0, t1 = 1; const a = [ax, ay, az], d = [bx - ax, by - ay, bz - az], lo = [b.x0 - pad, b.y0 - pad, b.z0], hi = [b.x1 + pad, b.y1 + pad, b.z1];   // slab test: does the segment a->b pass through the box?
   for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-9) { if (a[i] < lo[i] || a[i] > hi[i]) return false; continue; } let u = (lo[i] - a[i]) / d[i], v = (hi[i] - a[i]) / d[i]; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false; } return true; }
 const YOFF = 40, PAN = [0, 0];
@@ -4395,9 +4383,11 @@ const WEAP = { pistol: { name: 'ปืนพก 9mm', slot: 1, mag: 12, ammo: 12
 const SLOT = ['pistol', 'shotgun', 'rifle_ak', 'bat'];
 let ZOMBIES_ON = false; try { ZOMBIES_ON = localStorage.getItem('tdp_zombies') === '1'; } catch (_) { }
 let DAY = false, POWER = false;                         // default atmosphere = night, power out (rule 05 ง1)
-const OPT = { aimWalk: 1, pix: 2, dith: 1, lv: 10, crisp: 0, outl: 0, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
+const OPT = { pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 0, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('tdp_aimopt') || '{}')); } catch (_) { }
 if (!OPT.v16) { OPT.v16 = 1; OPT.zn = 3; OPT.shDist = 1.6; OPT.fs = 1; }   // older saved panels had no count: start every tester on the new small number
+if (!OPT.v20) { OPT.v20 = 1; OPT.pix = 2; OPT.crisp = 1; OPT.outl = 1; }   // v20 (user 2026-12-15): pixel size 2 + crisp pixel colours + outline are the new defaults (filter not final, sliders stay)
+if (OPT.cam === 'cctv') OPT.cam = 'fixed'; delete OPT.aimWalk;   // v20: CCTV camera removed; walking while aiming is standard now (07 ข1)
 let player, zombies, tracers, blood, decals, msgs, shake, flash, game, mouse = { x: W / 2, y: H / 2, l: 0, r: 0, px: W / 2, py: H / 2 }, keys = {}, pressed = {};
 let shots = [], waves = [], pickups = [], stonesFly = [], shards = [], bubbles = [], lightning = { t: 0, next: 20 }, doorFade = 0;
 const AIM = { ox: 0, oy: 0, x: W / 2, y: H / 2, hover: null, hoverT: 0, lock: null, bx: W / 2, by: H / 2, sx: W / 2, sy: H / 2, r: 20, wt: 0, pick: null, flickV: 0 };
@@ -4406,8 +4396,8 @@ function reset() {
   const st = MAP_ID === 'wh' ? [9, 1.4] : [1.0, 1.2];
   player = { x: st[0], y: st[1], z: 0, lay: 0, face: Math.PI / 2, walk: 0, moving: 0, aim: 0, focus: 0, recoil: 0, swayT: 0, cd: 0, hp: 100, weapon: 'pistol', flash: true, grab: null, grabT: 0, struggle: 0, dead: 0, lastMove: 9, stepT: 0, _sideMsg: 0,
     stance: 'stand', act: null, onTop: null, batt: 1, battGrade: 'alk', cells: ['alk', 'zn'], bigLight: false, torches: 2, torchT: 0, stones: 5, stoneMode: false, bandages: 2, footHurt: 0, fear: 0, heart: 0, aimLvl: 2 };
-  for (const k in WEAP) if (WEAP[k].gun) { WEAP[k].ammo = WEAP[k].mag; } WEAP.pistol.res = 24; WEAP.shotgun.res = 12; WEAP.rifle_ak.res = 90;
-  zombies = []; tracers = []; blood = []; decals = []; msgs = []; shake = 0; flash = 0; game = { t: 0, kills: 0, spawnQ: [] };
+  for (const k in WEAP) if (WEAP[k].gun) { WEAP[k].ammo = WEAP[k].mag; } WEAP.pistol.res = WEAP.shotgun.res = WEAP.rifle_ak.res = Infinity;   // v20 STANDARD (user 2026-12-15): unlimited spare ammo, magazines still need R to reload
+  zombies = []; tracers = []; blood = []; decals = []; msgs = []; shake = 0; flash = 0; game = { t: 0, kills: 0, spawnQ: [], endT: 4 };
   shots = []; waves = []; stonesFly = []; shards = []; bubbles = []; AIM.lock = null; AIM.hover = null; AIM.ox = AIM.oy = 0; lightning = { t: 0, next: rnd(12, 25) };
   pickups = MAP_ID === 'wh' ? [{ x: 1.3, y: 2.6, kind: 'ammo' }, { x: 12.2, y: 10.8, kind: 'bandage' }, { x: 16.6, y: 9.6, kind: 'battery' }, { x: 4.2, y: .9, kind: 'stone' }, { x: 4.7, y: .7, kind: 'stone' }, { x: 13, y: 1.0, kind: 'torch' }] : [];
   if (MAP_ID === 'wh') decals.push({ x: 12.6, y: 6.4, z: 0, lay: 0, r: .55, kind: 'pool' }, { x: 13.3, y: 7.1, z: 0, lay: 0, r: .22, kind: 'pool' }, { x: 13.9, y: 7.7, z: 0, lay: 0, r: .16, kind: 'pool' });   // blood decor (DECOR blood_pool / trail)
@@ -4589,17 +4579,16 @@ function updatePlayer(dt) {
     if (!p.aim) { AIM.sox = 0; AIM.soy = 0; SHP = null; } }
   if (p.aim && p.torchT > 0 && WEAP[p.weapon].gun) { p.torchT = 0; say('ดับคบไฟเพื่อจับปืนสองมือ', 1.6); }
   if (p.aim) { p.focus = Math.min(1, p.focus + dt * 1.25); p.moving = 0;
-    if (OPT.aimWalk && !p.onTop && p.stance !== 'prone') {   // v19 test toggle (user 2026-12-15 "ลองปรับให้เดินขณะเล็งได้"; rule 07 ข1 card pending): slow walk while aiming, facing stays on the aim, no running
+    if (!p.onTop && p.stance !== 'prone') {   // v20 STANDARD (user 2026-12-15 "การเดินขณะเล็งผ่าน เอาเข้าระบบจริง", rule 07 ข1): slow walk while aiming, facing stays on the aim, no running
       let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-      if (mx || my) { const Y = OPT.cam === 'fixed' ? 0 : OPT.cam === 'cctv' && SH < .5 ? (CC_REF ?? CAM.yaw) : CAM.yaw, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
+      if (mx || my) { const Y = OPT.cam === 'follow' || SH > .5 ? CAM.yaw : tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
         move(p, wx / l * sp * dt, wy / l * sp * dt); p.walk += dt * sp * 4.2; p.lastMove = 0; p.aimMove = sp; } else p.aimMove = 0; } else p.aimMove = 0;
     if (p.stoneMode) { if (pressed.Fire) throwStone(); }
     else if (WEAP[p.weapon].melee) { if (pressed.Fire && p.cd <= 0) startAct('swing', .75); }
     else if (pressed.Fire || (mouse.l && WEAP[p.weapon].auto)) fire(); }
   else { p.focus = 0; if (pressed.Fire) say('ต้องเล็งก่อนโจมตี (คลิกขวาค้าง)', 1.6);
     let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-    if (OPT.cam === 'cctv') { const held = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD; if (!held || CC_REF === null) CC_REF = CAM.yaw;   // v19 CCTV: W = up on screen; the old camera's directions stay while a key is held through a cut
-      if (mx || my) { const Y = CC_REF, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; } }
+    if (tiltOn() && (mx || my)) { const Y = tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; }   // v20 tilted view: W = up on screen
     if (OPT.cam === 'follow' && (mx || my)) { const Y = CAM.yaw, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; }   // v13 turning camera: W = forward on screen, A/D = screen left/right
     if (OPT.cam === 'follow' && !(mx || my)) { const w = unproj(mouse.x, mouse.y, p.z); p.face = Math.atan2(w[1] - p.y, w[0] - p.x); }   // standing still: look where the mouse points
     if (mx || my) { const l = Math.hypot(mx, my), run = (keys.ShiftLeft || keys.ShiftRight) && p.stance === 'stand' && !p.onTop, sp = (p.stance === 'prone' ? .35 : p.stance === 'crouch' ? .8 : run ? 3.0 : 1.4) * (p.footHurt > 0 ? .6 : 1);
@@ -4629,6 +4618,7 @@ function updateAct(dt) { const p = player, a = p.act; a.t += dt; const k = clamp
   if (a.name === 'bandage' && !a.hit && a.t > .8) { a.hit = 1; p.bandages--; p.hp = Math.min(100, p.hp + 30); say('พันแผล เลือด +30'); }
   if (a.name === 'reload' && !a.hit && a.t > a.dur * .8) { a.hit = 1; const wp = WEAP[p.weapon], n = Math.min(wp.mag - wp.ammo, wp.res); wp.ammo += n; wp.res -= n; }
   if (a.t >= a.dur) { if (a.name === 'jump') { p.onTop = null; p.z = 0; sfx('stepWood', .6); noise(p, 3); } if (a.name === 'climb') { p.onTop = a.top; p.z = a.top.top; } if (a.name === 'vault') p.z = p.onTop ? p.onTop.top : 0; p.act = null; } }
+const fmtRes = r => r === Infinity ? 'ไม่จำกัด' : r;
 function reload() { const p = player, wp = WEAP[p.weapon]; if (!wp.gun || wp.ammo >= wp.mag || wp.res <= 0) return; startAct('reload', wp.long ? 1.4 : 1.0); sfx(p.weapon === 'shotgun' ? 'pump' : p.weapon === 'rifle_ak' ? 'rifleReload' : 'reload'); say('รีโหลด', 1); }
 function fire() { const p = player, wp = WEAP[p.weapon]; if (p.cd > 0) return;
   if (wp.ammo <= 0) { sfx('empty'); say(wp.res > 0 ? 'กระสุนหมด กด R รีโหลด' : 'กระสุนหมดเกลี้ยง'); p.cd = .3; return; }
@@ -4761,6 +4751,8 @@ function glassHit(w, bullet) { if (w.broken) return; w.hp -= bullet ? 1 : 1; w.c
 // ---------- zombies (testroom 08_zombies behaviour on a 2D floor) + types (07 ก1 updated 2026-12-14) ----------
 function blockedBy(z, nx, ny) { const r = .2; for (const b of L[z.lay === 2 ? 0 : z.lay]) if (b.solid && nx + r > b.x0 && nx - r < b.x1 && ny + r > b.y0 && ny - r < b.y1) return b; return null; }
 function updateZombies(dt) { const p = player;
+  if (ZOMBIES_ON && OPT.endless && !p.dead) { game.endT -= dt; if (game.endT <= 0) { game.endT = (+OPT.endGap || 6) * rnd(.7, 1.3);   // v20 test setting (user 2026-12-15 "ซอมบี้ไม่จำกัดมาเรื่อยๆ"): they keep walking in from the far yard corners (never out of nowhere, 07 ฉ5), up to endMax alive
+      if (zombies.filter(z => z.state !== 'dead').length < (+OPT.endMax || 12)) { const r = Math.random(); spawnOutside(r < .2 ? 'fast' : r < .3 ? 'crawler' : 'walker', true); } } }
   for (const q of game.spawnQ) q.t -= dt; game.spawnQ = game.spawnQ.filter(q => { if (q.t > 0) return true; spawnOutside(Math.random() < .2 ? 'fast' : 'walker', true); return false; });
   for (const z of zombies) { z.t += dt; z.slow = Math.max(0, z.slow - dt); z.grabCD = Math.max(0, z.grabCD - dt);
     if (z.kb[0] || z.kb[1]) { move(z, z.kb[0] * dt * 4, z.kb[1] * dt * 4); z.kb[0] *= Math.pow(.02, dt); z.kb[1] *= Math.pow(.02, dt); if (Math.hypot(z.kb[0], z.kb[1]) < .05) z.kb = [0, 0]; }
@@ -4918,7 +4910,7 @@ function hud(f) { const p = player, wp = WEAP[p.weapon], wh = MAP_ID === 'wh';
   if (p._clearWin) { const w = p._clearWin, s = P((w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, 2.3); g.fillStyle = '#111'; g.fillRect(s[0] - 40, s[1], 80, 8); g.fillStyle = '#9fd0e0'; g.fillRect(s[0] - 39, s[1] + 1, 78 * (w.clearP || 0), 6); }
   // top-left: weapon, ammo, stance, aim height
   g.font = '600 17px system-ui,"Noto Sans Thai",sans-serif'; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillStyle = '#d8d3c4';
-  g.fillText(p.stoneMode ? `ก้อนหิน x${p.stones} (X เก็บ)` : wp.gun ? `${wp.name}  ${wp.ammo}/${wp.mag} · สำรอง ${wp.res}` : wp.name, 22, 18);
+  g.fillText(p.stoneMode ? `ก้อนหิน x${p.stones} (X เก็บ)` : wp.gun ? `${wp.name}  ${wp.ammo}/${wp.mag} · สำรอง ${fmtRes(wp.res)}` : wp.name, 22, 18);
   g.font = '14px system-ui,sans-serif'; g.fillStyle = '#b9b4a6'; g.fillText(`ท่า: ${{ stand: 'ยืน', crouch: 'ย่อ (C)', prone: 'หมอบคลาน (Z)' }[p.stance]}${p.onTop ? ' · บนกองพาเลท' : ''}${p.footHurt > 0 ? ' · เท้าบาด' : ''}`, 22, 42);
   if (p.aim) { g.fillStyle = '#e8c870'; g.fillText(`เล็ง ${Math.round(p.focus * 100)}% · ท่าเล็ง: ${LVL_TH[p.aimLvl]} (${Math.round(p.aimPitch || 0)}°)${AIM.lock ? ' · ล็อก' + PART_TH[AIM.lock.part] : ''}`, 22, 62); }
   // ECG heart (fear) top-left under
@@ -5272,7 +5264,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v19 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v20 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5602,7 +5594,6 @@ function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(fr
   const p = player, ak = p.aim ? p.focus : 0, k = 1 - Math.pow(.004, dt), inB = MAP_ID === 'shop' && OPT.cam !== 'follow' && p.x > 0 && p.x < 4 && p.y > 0;
   const ex = inB ? 2 : p.x;   // inside the narrow shophouse the eye stays near the middle so both side walls splay like the ref
   CAM.dist = OPT.camDist || 11.5;
-  const cc = OPT.cam === 'cctv' ? cctvCam(p) : null;   // v19
   SH += ((shMode() && p.aim && !p.dead ? 1 : 0) - SH) * (1 - Math.pow(.0004, dt)); if (SH < .002) SH = 0; if (SH > .998) SH = 1;   // v14: ~.25 s swing in/out
   if (shMode() && p.aim && SH > .9 && running) {   // cursor in the left/right edge band (or the real mouse at the window edge) turns the view
     SHY -= SHdx * .0032; SHPI = clamp(SHPI + SHdy * .0032, SHPI_MIN, SHPI_MAX); const e = mouse.x < 6 ? 1 : mouse.x > W - 6 ? -1 : 0; SHY += e * .9 * dt;
@@ -5612,25 +5603,22 @@ function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(fr
     // Mouse straight above the character = keep the view; mouse to the right = the view keeps turning right until you bring it back (like turning your head).
     const pa = P(p.x, p.y, p.z + 1), rel = Math.atan2(-(AIM.y - pa[1]), AIM.x - pa[0]) - Math.PI / 2, rr = ((rel % 6.2832) + 9.4248) % 6.2832 - 3.1416, dead = .14;
     const ex2 = Math.sign(rr) * Math.max(0, Math.abs(rr) - dead); if (running && !p.dead) CAM.yaw += ex2 * (p.aim ? .7 : 2.4) * dt; }
-  else if (shMode() && SH > 0) { const ty = p.aim ? SHY : cc ? cc.yaw : 0, dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (p.aim && SH > .9 ? 1 : 1 - Math.pow(.0004, dt)); }
-  else if (cc) CAM.yaw = cc.yaw;   // v19 CCTV: hard cut, no swing
-  else { const dy = ((0 - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (1 - Math.pow(.001, dt)); if (Math.abs(CAM.yaw) < .002) CAM.yaw = 0; }
+  else if (shMode() && SH > 0) { const ty = p.aim ? SHY : tiltRad(), dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (p.aim && SH > .9 ? 1 : 1 - Math.pow(.0004, dt)); }
+  else { const ty = tiltRad(), dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (1 - Math.pow(.001, dt)); if (Math.abs(CAM.yaw - ty) < .002) CAM.yaw = ty; }   // v20: settles on the tilt angle (0 = straight, rule 04 ซ6)
   if (SH > 0) {   // v14 over-the-shoulder: eye ~4.2 m behind, look point at the right shoulder, low pitch (test toggle only, 04 ซ6 note)
     const rx = Math.cos(CAM.yaw), ry = Math.sin(CAM.yaw), sh = p.stance === 'prone' ? .5 : p.stance === 'crouch' ? 1.05 : 1.55, m = (a, b) => a + (b - a) * SH, tp = p.aim ? SHPI : 4 * Math.PI / 180;
     const so = .32 + .06 * (OPT.shDist || 1.6);   // look point just right of the shoulder: character on the left third, crosshair in the middle (RE4-6/9)
-    const bx = cc ? cc.x : CAM.x + (ex - CAM.x) * k, by = cc ? cc.y : CAM.y + (p.y - CAM.y) * k, bz = cc ? cc.z : CAM.z + (p.z + .9 - CAM.z) * k;   // base = the CCTV view or the normal follow view
-    CAM.x = m(bx, p.x + rx * so); CAM.y = m(by, p.y + ry * so); CAM.z = m(bz, p.z + sh); if (cc) CAM.dist = cc.dist;
+    const bx = CAM.x + (ex - CAM.x) * k, by = CAM.y + (p.y - CAM.y) * k, bz = CAM.z + (p.z + .9 - CAM.z) * k;   // base = the normal follow view
+    CAM.x = m(bx, p.x + rx * so); CAM.y = m(by, p.y + ry * so); CAM.z = m(bz, p.z + sh);
     let sd = OPT.shDist || 1.6; const sp0 = Math.sin(tp), zc = showFloor(p) * FLR + HC - .2, zf = p.z + .25, pz = p.z + sh;   // v18: the eye stays under the ceiling when looking down and above the floor when looking up
     if (sp0 > .01 && pz + sd * sp0 > zc) sd = Math.max(.5, (zc - pz) / sp0); if (sp0 < -.01 && pz + sd * sp0 < zf) sd = Math.max(.5, (zf - pz) / sp0);
-    CAM.dist = m(CAM.dist, sd); CAM.pitch = m(cc ? cc.pitch : CAM.pitch + ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k, tp); }   // v18: pitch follows the aim up/down (user 2026-12-15); was a fixed 4 deg   // v16: ~1.6 m behind (was 4.2). v17: pitch 4 deg (was 9) so the real ceiling shows (user 2026-12-14)
-  else if (cc) { CAM.x = cc.x; CAM.y = cc.y; CAM.z = cc.z; CAM.pitch = cc.pitch; CAM.dist = cc.dist; }
+    CAM.dist = m(CAM.dist, sd); CAM.pitch = m(CAM.pitch + ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k, tp); }   // v18: pitch follows the aim up/down (user 2026-12-15); was a fixed 4 deg   // v16: ~1.6 m behind (was 4.2). v17: pitch 4 deg (was 9) so the real ceiling shows (user 2026-12-14)
   else { CAM.x += (ex - CAM.x) * k; CAM.y += (p.y - CAM.y) * k; CAM.z += (p.z + .9 - CAM.z) * k; CAM.pitch += ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k; }
   const snap = SH > 0 ? (v => v) : (v => Math.round(v * 40) / 40); const keep = [CAM.x, CAM.y, CAM.z]; CAM.x = snap(CAM.x); CAM.y = snap(CAM.y); CAM.z = snap(CAM.z); setCam(); CAM.x = keep[0]; CAM.y = keep[1]; CAM.z = keep[2];   // eye snapped to a 2.5 cm grid: less shimmer
   // aiming leans the view toward the aim (screen pan, the eye itself does not move so walls keep their sides)
   const pa = P(p.x, p.y, p.z + 1), pb = P(p.x + Math.cos(p.face) * 2.2 * ak, p.y + Math.sin(p.face) * 2.2 * ak, p.z + 1);
   const tpx = W / 2 - (pa[0] - PAN[0]) - (pb[0] - pa[0]), tpy = H / 2 + YOFF - (pa[1] - PAN[1]) - (pb[1] - pa[1]);
-  if (cc && SH < .01) { PAN[0] = 0; PAN[1] = 0; }   // v19 CCTV: the frame never pans
-  else { PAN[0] += (tpx * (1 - SH) * (cc ? 0 : 1) - PAN[0]) * k; PAN[1] += (tpy * (1 - SH) * (cc ? 0 : 1) - PAN[1]) * k; } if (SH > .9) { PAN[0] *= .5; PAN[1] *= .5; } PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
+  { PAN[0] += (tpx * (1 - SH) - PAN[0]) * k; PAN[1] += (tpy * (1 - SH) - PAN[1]) * k; } if (SH > .9) { PAN[0] *= .5; PAN[1] *= .5; } PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
   cv.style.cursor = running ? 'none' : 'crosshair';
   render(dt); requestAnimationFrame(frame); }
 // ---------- UI ----------
@@ -5643,12 +5631,14 @@ function saveOpt() { try { localStorage.setItem('tdp_aimopt', JSON.stringify(OPT
 $('skS').value = OPT.skill; $('skV').textContent = OPT.skill; $('skS').oninput = () => { OPT.skill = +$('skS').value; $('skV').textContent = OPT.skill; saveOpt(); };
 for (const k of ['slow', 'magnet', 'lock', 'shotDbg']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
 $('camS').value = OPT.cam; $('camS').onchange = () => { OPT.cam = $('camS').value; saveOpt(); };
-for (const [id, k, unit] of [['sdS', 'shDist'], ['znS', 'zn']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
+for (const [id, k, unit] of [['sdS', 'shDist'], ['znS', 'zn'], ['tiS', 'tilt'], ['egS', 'endGap'], ['emS', 'endMax']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
 // v19 pixel look controls (01 ข9) + walk while aiming toggle
-function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; $('o_aimWalk').checked = !!OPT.aimWalk; if (typeof setPix === 'function') setPix(OPT); }
+function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; if (typeof setPix === 'function') setPix(OPT); }
 $('pxS').oninput = () => { OPT.pix = +$('pxS').value; saveOpt(); syncPixUI(); }; $('lvS').oninput = () => { OPT.lv = +$('lvS').value; saveOpt(); syncPixUI(); };
-for (const k of ['dith', 'crisp', 'outl', 'aimWalk']) $('o_' + k).onchange = () => { OPT[k] = $('o_' + k).checked ? 1 : 0; saveOpt(); syncPixUI(); };
+for (const k of ['dith', 'crisp', 'outl']) $('o_' + k).onchange = () => { OPT[k] = $('o_' + k).checked ? 1 : 0; saveOpt(); syncPixUI(); };
 syncPixUI();
+$('o_endless').checked = !!OPT.endless; $('o_endless').onchange = () => { OPT.endless = $('o_endless').checked ? 1 : 0; if (OPT.endless) { ZOMBIES_ON = true; zT.checked = true; try { localStorage.setItem('tdp_zombies', '1'); } catch (_) { } if (game) game.endT = 2; } saveOpt(); };
+for (const bt of document.querySelectorAll('[data-tilt]')) bt.onclick = () => { OPT.tilt = +bt.dataset.tilt; $('tiS').value = OPT.tilt; $('tiV').textContent = OPT.tilt; saveOpt(); };
 $('o_fs').checked = !!OPT.fs; $('o_fs').onchange = () => { OPT.fs = $('o_fs').checked ? 1 : 0; saveOpt(); if (!OPT.fs) unlockAll(); };
 // v16 forced fullscreen + pointer lock (user: the mouse kept leaving the window, so turning failed). Only a click may ask for them (artifact frame rules).
 const locked = () => document.pointerLockElement === cv;
@@ -5673,7 +5663,7 @@ function togglePanel() { const c = $('card'); if (c.classList.contains('hide')) 
 function toggleBag() { const b = $('bag'); if (b.classList.contains('hide')) { wantLock = false; unlockAll(); renderBag(); b.classList.remove('hide'); running = false; } else { b.classList.add('hide'); running = true; last = performance.now(); enterFS(); } }
 function renderBag() { const p = player, th = { zn: 'ธรรมดา', alk: 'อัลคาไลน์', li: 'ลิเธียม' };
   $('bagL').innerHTML = `<p>ผ้าพันแผล ${p.bandages} · ถ่านสำรอง ${p.cells.map(c => th[c]).join(', ') || '-'} · คบไฟ ${p.torches} · ก้อนหิน ${p.stones}</p>
-  <p>กระสุนสำรอง: ปืนพก ${WEAP.pistol.res} · ลูกซอง ${WEAP.shotgun.res} · AK ${WEAP.rifle_ak.res}</p><p>ไฟฉาย: ถ่าน${th[p.battGrade]} ${Math.round(p.batt * 100)}% ${p.bigLight ? '(กระบอกใหญ่)' : '(กระบอกเล็ก)'}</p>`; }
+  <p>กระสุนสำรอง: ปืนพก ${fmtRes(WEAP.pistol.res)} · ลูกซอง ${fmtRes(WEAP.shotgun.res)} · AK ${fmtRes(WEAP.rifle_ak.res)}</p><p>ไฟฉาย: ถ่าน${th[p.battGrade]} ${Math.round(p.batt * 100)}% ${p.bigLight ? '(กระบอกใหญ่)' : '(กระบอกเล็ก)'}</p>`; }
 for (const [id, fn] of [['b_band', () => useItem('bandage')], ['b_batt', () => useItem('battery')], ['b_big', () => useItem('bigLight')], ['b_torch', () => useItem('torch')], ['b_stone', () => { if (player.stones > 0) { player.stoneMode = true; say('เตรียมปาหิน: เล็งแล้วคลิกซ้าย (X ยกเลิก)', 1.6); } }]])
   $(id).onclick = () => { fn(); toggleBag(); };
 $('b_close').onclick = () => toggleBag();
