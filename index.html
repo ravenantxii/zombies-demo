@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v20</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v21</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -25,9 +25,9 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 </style></head><body>
 <canvas id="gl" style="image-rendering:pixelated;cursor:none"></canvas>
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
-<div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v20 · ตัวละคร: กำลังโหลด…</div>
+<div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v20 โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v21 โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -48,12 +48,17 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <label><input type="checkbox" id="o_slow"> เล็งช้าลงเมื่อเมาส์อยู่บนซอมบี้</label>
 <label><input type="checkbox" id="o_magnet"> ดูดเข้าหาส่วนที่เล็งเบาๆ</label>
 <label><input type="checkbox" id="o_lock"> ล็อกเป้าอ่อน (ค้าง 0.15 วิ, สะบัดเมาส์หลุด)</label>
+<label><input type="checkbox" id="o_assist"> <b>ช่วยเล็งแบบ Zomboid</b> (หาเป้าใกล้เคอร์เซอร์ เลือกส่วนให้เอง)</label>
+<label>&nbsp;&nbsp;รัศมีหาเป้า <input type="range" id="aRS" min="20" max="160" step="5" style="width:100px;height:auto"> <b id="aRV"></b> px</label>
+<label>&nbsp;&nbsp;ยิ่งไกลรัศมียิ่งกว้าง <input type="range" id="aKS" min="0" max="2" step="0.1" style="width:90px;height:auto"> <b id="aKV"></b></label>
+<label>&nbsp;&nbsp;แรงดูดวงเล็ง <input type="range" id="aPS" min="0" max="1" step="0.05" style="width:100px;height:auto"> <b id="aPV"></b></label>
+<label>&nbsp;&nbsp;ยิงเฉียดยังนับโดน <input type="range" id="aFS" min="0" max="30" step="1" style="width:90px;height:auto"> <b id="aFV"></b> px</label>
+<label>&nbsp;&nbsp;ส่วนที่เล็งให้ <select id="aPart" class="sel"><option value="auto">อัตโนมัติ (ตัวคลาน/นอน = หัว, ยืนใกล้ = หัว, ไกล = ตัว)</option><option value="head">หัวเสมอ</option><option value="body">ตัวเสมอ</option></select></label>
+<label>&nbsp;&nbsp;ยืนใกล้กว่า <input type="range" id="aHS" min="0" max="14" step="0.5" style="width:90px;height:auto"> <b id="aHV"></b> ม. = เล็งหัว</label>
 <label><input type="checkbox" id="o_shotDbg"> แสดงเส้นทางกระสุน</label>
-<label>กล้อง <select id="camS" class="sel"><option value="fixed">ตายตัว ไม่หมุน (กฎ 04 ซ6)</option><option value="shoulder">ทดลอง: เดินมุมปกติ กดเล็ง = มุมข้ามไหล่ (เลื่อนเมาส์ซ้าย/ขวา = หันตัวพร้อมกล้อง)</option><option value="follow">ทดลอง: หมุนตามทิศที่มอง (เลื่อนเมาส์ไปข้างไหน ภาพหมุนไปทางนั้น · W เดินไปข้างหน้าจอ)</option></select></label>
-<label>ทดลอง: มุมกล้องเอียง <input type="range" id="tiS" min="-45" max="45" step="5" style="width:120px;height:auto"> <b id="tiV"></b>° <small>(0 = ตรง ตามกฎ)</small></label>
+<label>มุมกล้องเอียง <input type="range" id="tiS" min="-45" max="45" step="5" style="width:120px;height:auto"> <b id="tiV"></b>° <small>(ค่าเริ่มเดโม 30°, 0 = ตรง)</small></label>
 <p style="margin:2px 0 6px"><button class="sm" data-tilt="0">ตรง 0°</button> <button class="sm" data-tilt="20">เอียง 20°</button> <button class="sm" data-tilt="30">เอียง 30°</button> <button class="sm" data-tilt="45">เอียง 45°</button> <button class="sm" data-tilt="-30">เอียงอีกข้าง 30°</button></p>
 <label>ระยะกล้อง <input type="range" id="cdS" min="9" max="17" step="0.5" style="width:150px;height:auto"> <b id="cdV"></b> ม.</label>
-<label>ระยะกล้องข้ามไหล่ <input type="range" id="sdS" min="1" max="4.2" step="0.1" style="width:150px;height:auto"> <b id="sdV"></b> ม.</label>
 <label>ซอมบี้ตอนเริ่ม <input type="range" id="znS" min="0" max="6" step="1" style="width:150px;height:auto"> <b id="znV"></b> ตัว (เริ่มรอบใหม่)</label>
 <label><input type="checkbox" id="o_endless"> ซอมบี้ไม่จำกัด เดินมาเรื่อยๆ (ทดสอบ)</label>
 <label>&nbsp;&nbsp;มาทุก <input type="range" id="egS" min="2" max="20" step="1" style="width:110px;height:auto"> <b id="egV"></b> วิ</label>
@@ -63,7 +68,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <p><button id="add_walker" class="sm">เดินช้า</button> <button id="add_fast" class="sm">เดินไว</button> <button id="add_crawler" class="sm">คลาน</button></p>
 <p><button id="chkB" class="sm" style="background:#2f5d46">ตรวจบัคฉากอัตโนมัติ (ทั้งแผนที่)</button> <span class="keys">F9 = ตรวจตรงจุดที่ยืน</span></p>
 </div></div>
-<p class="keys">กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก · เดินช้าขณะเล็งได้ (มาตรฐานแล้ว)</p>
+<p class="keys">v21: เล็งอิสระจากมุมบนแบบ Zomboid + ช่วยเล็ง (กรอบบอกเป้า + วงบอกส่วนที่จะโดน) · กล้องเอียง 30° · ไม่มีมุมข้ามไหล่แล้ว · ซอมบี้ที่มองไม่เห็นแค่ถูกบัง/มืด ไม่หายไป · กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก</p>
 <p class="keys">WASD เดิน · Shift วิ่ง · C ย่อ · Z หมอบคลาน · คลิกขวาค้าง เล็ง · คลิกซ้าย ยิง/ฟาด · 1-4 อาวุธ (ปืนพก ลูกซอง AK ไม้เบสบอล) · R รีโหลด · F ผลัก/กระทืบ/ผลักประตูค้าง · Q ปิดประตู · E ใช้/เปิด/ค้น/เก็บ (ค้าง E เคลียร์เศษกระจก) · Space ปีน/ข้าม/กระโดดลง · T ไฟฉาย · Y คบไฟ · B พันแผล · X ปาหิน · V ตะโกนล่อ · I กระเป๋า · G ฟิลเตอร์ · M เสียง · H ปุ่มทั้งหมด · Tab แผงนี้</p>
 <button id="go">เริ่ม</button> <button id="cont" class="hide" style="background:#3a4246;color:#e6e0d2">เล่นต่อ</button></div></div>
 <div id="lockov" class="ov hide"><div class="box" style="text-align:center"><h1>พักเกม</h1><p>เมาส์หลุดจากเกม (กด Esc หรือสลับหน้าต่าง)</p><button id="relock">คลิกเพื่อเล่นต่อ (เต็มจอ + ล็อกเมาส์)</button> <button id="lockpanel" style="background:#3a4246;color:#e6e0d2">เปิดแผงตั้งค่า</button></div></div>
@@ -4146,17 +4151,14 @@ const depthOf = (x, y) => (x - C.x) * CAM.fx + (y - C.y) * CAM.fy, latOf = (x, y
 function boxDepth(b) { let d0 = 1e9, d1 = -1e9, l0 = 1e9, l1 = -1e9; for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) { const d = depthOf(x, y), l = latOf(x, y); d0 = Math.min(d0, d); d1 = Math.max(d1, d); l0 = Math.min(l0, l); l1 = Math.max(l1, l); } return [d0, d1, l0, l1]; }
 // camera-side walls are cut down to a low ledge when the camera turns (only in the turning-camera test mode)
 const CUT_KINDS = { wall: 1, part: 1, sill: 1, window: 1, door: 1, facade: 1 };
-let SH = 0, SHY = 0, SHP = null, SHdx = 0, SHPI = 0, SHdy = 0;   // v14 shoulder view: blend 0..1, its yaw, the 3D point picked when aim started; v18: its pitch (+ = looking down) and the mouse's up/down
-const SHPI_MIN = -40 * Math.PI / 180, SHPI_MAX = 72 * Math.PI / 180;   // v18: look up to 40 deg, down to 72 deg (a crawler at your feet)
-const shMode = () => OPT.cam === 'shoulder';
-const shAiming = () => shMode() && player && player.aim && SH > .9;
-const camTurned = () => OPT.cam === 'follow' || (shMode() && SH > .3) || tiltOn();   // v20: a tilted view also turns a side wall toward the camera, so camera-side walls drop to ledges (04 ซ1)
+let SH = 0;   // v21: the over-the-shoulder (3PS) view is gone (user 2026-12-15 "no more 3PS"); SH stays 0 so the renderer always draws the top view
+const shMode = () => false;   // v21: 3PS removed, the follow/turning test cams too (only the fixed top view + tilt remain)
+const camTurned = () => tiltOn();   // v20: a tilted view also turns a side wall toward the camera, so camera-side walls drop to ledges (04 ซ1)
 // v20: the v19 CCTV test camera was removed (user 2026-12-15 "มุมกล้องแบบวงจรปิดไม่ผ่าน ตัดออกได้เลย").
 // v20 tilted-camera trial (user 2026-12-15 "ลองทำมุมกล้องเอียง"; test toggle, rule 04 ซ6 default yaw 0 unchanged): OPT.tilt = view yaw in degrees (0 = straight, the rule).
-const tiltRad = () => (+OPT.tilt || 0) * Math.PI / 180, tiltOn = () => OPT.cam !== 'follow' && Math.abs(+OPT.tilt || 0) > .5;
+const tiltRad = () => (+OPT.tilt || 0) * Math.PI / 180, tiltOn = () => Math.abs(+OPT.tilt || 0) > .5;
 function camCut(b) { if (!camTurned() || !CUT_KINDS[b.kind] || b.z1 - b.z0 < 1 || !player) return false;
-  if (SH > .5) return segBox(C.x, C.y, C.z, player.x, player.y, player.z + 1.2, b, .12);   // v17 real 3D: near the shoulder only a wall that really stands between the eye and the body is cut
-  const [d0, d1] = boxDepth(b); if (tiltOn() && SH < .5) return (d0 + d1) / 2 < depthOf(player.x, player.y) - .3;   // v20 tilted view: an outer wall runs diagonally across the depth, so judge it by its middle
+  const [d0, d1] = boxDepth(b); if (tiltOn()) return (d0 + d1) / 2 < depthOf(player.x, player.y) - .3;   // v20 tilted view: an outer wall runs diagonally across the depth, so judge it by its middle
   return d1 < depthOf(player.x, player.y) - .3; }
 function segBox(ax, ay, az, bx, by, bz, b, pad) { let t0 = 0, t1 = 1; const a = [ax, ay, az], d = [bx - ax, by - ay, bz - az], lo = [b.x0 - pad, b.y0 - pad, b.z0], hi = [b.x1 + pad, b.y1 + pad, b.z1];   // slab test: does the segment a->b pass through the box?
   for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-9) { if (a[i] < lo[i] || a[i] > hi[i]) return false; continue; } let u = (lo[i] - a[i]) / d[i], v = (hi[i] - a[i]) / d[i]; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false; } return true; }
@@ -4383,11 +4385,12 @@ const WEAP = { pistol: { name: 'ปืนพก 9mm', slot: 1, mag: 12, ammo: 12
 const SLOT = ['pistol', 'shotgun', 'rifle_ak', 'bat'];
 let ZOMBIES_ON = false; try { ZOMBIES_ON = localStorage.getItem('tdp_zombies') === '1'; } catch (_) { }
 let DAY = false, POWER = false;                         // default atmosphere = night, power out (rule 05 ง1)
-const OPT = { pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 0, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
+const OPT = { pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 30, assist: 1, aR: 70, aK: .5, aPull: 1, aForg: 10, aPart: 'auto', aHeadD: 6, aRange: 14, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('tdp_aimopt') || '{}')); } catch (_) { }
 if (!OPT.v16) { OPT.v16 = 1; OPT.zn = 3; OPT.shDist = 1.6; OPT.fs = 1; }   // older saved panels had no count: start every tester on the new small number
 if (!OPT.v20) { OPT.v20 = 1; OPT.pix = 2; OPT.crisp = 1; OPT.outl = 1; }   // v20 (user 2026-12-15): pixel size 2 + crisp pixel colours + outline are the new defaults (filter not final, sliders stay)
-if (OPT.cam === 'cctv') OPT.cam = 'fixed'; delete OPT.aimWalk;   // v20: CCTV camera removed; walking while aiming is standard now (07 ข1)
+if (!OPT.v21) { OPT.v21 = 1; OPT.tilt = 30; OPT.assist = 1; }   // v21 (user 2026-12-15 "มุมภาพเอียง 30 องศาดีกว่า"): 30 deg tilt is the demo default; easy free aim on
+OPT.cam = 'fixed'; delete OPT.aimWalk; delete OPT.shDist;   // v20: CCTV removed; v21: 3PS + follow cams removed (user: no more 3PS)   // v20: CCTV camera removed; walking while aiming is standard now (07 ข1)
 let player, zombies, tracers, blood, decals, msgs, shake, flash, game, mouse = { x: W / 2, y: H / 2, l: 0, r: 0, px: W / 2, py: H / 2 }, keys = {}, pressed = {};
 let shots = [], waves = [], pickups = [], stonesFly = [], shards = [], bubbles = [], lightning = { t: 0, next: 20 }, doorFade = 0;
 const AIM = { ox: 0, oy: 0, x: W / 2, y: H / 2, hover: null, hoverT: 0, lock: null, bx: W / 2, by: H / 2, sx: W / 2, sy: H / 2, r: 20, wt: 0, pick: null, flickV: 0 };
@@ -4398,7 +4401,7 @@ function reset() {
     stance: 'stand', act: null, onTop: null, batt: 1, battGrade: 'alk', cells: ['alk', 'zn'], bigLight: false, torches: 2, torchT: 0, stones: 5, stoneMode: false, bandages: 2, footHurt: 0, fear: 0, heart: 0, aimLvl: 2 };
   for (const k in WEAP) if (WEAP[k].gun) { WEAP[k].ammo = WEAP[k].mag; } WEAP.pistol.res = WEAP.shotgun.res = WEAP.rifle_ak.res = Infinity;   // v20 STANDARD (user 2026-12-15): unlimited spare ammo, magazines still need R to reload
   zombies = []; tracers = []; blood = []; decals = []; msgs = []; shake = 0; flash = 0; game = { t: 0, kills: 0, spawnQ: [], endT: 4 };
-  shots = []; waves = []; stonesFly = []; shards = []; bubbles = []; AIM.lock = null; AIM.hover = null; AIM.ox = AIM.oy = 0; lightning = { t: 0, next: rnd(12, 25) };
+  shots = []; waves = []; stonesFly = []; shards = []; bubbles = []; AIM.lock = null; AIM.hover = null; AIM.tgt = null; AIM.asst = 0; AIM.ox = AIM.oy = 0; lightning = { t: 0, next: rnd(12, 25) };
   pickups = MAP_ID === 'wh' ? [{ x: 1.3, y: 2.6, kind: 'ammo' }, { x: 12.2, y: 10.8, kind: 'bandage' }, { x: 16.6, y: 9.6, kind: 'battery' }, { x: 4.2, y: .9, kind: 'stone' }, { x: 4.7, y: .7, kind: 'stone' }, { x: 13, y: 1.0, kind: 'torch' }] : [];
   if (MAP_ID === 'wh') decals.push({ x: 12.6, y: 6.4, z: 0, lay: 0, r: .55, kind: 'pool' }, { x: 13.3, y: 7.1, z: 0, lay: 0, r: .22, kind: 'pool' }, { x: 13.9, y: 7.7, z: 0, lay: 0, r: .16, kind: 'pool' });   // blood decor (DECOR blood_pool / trail)
   if (ZOMBIES_ON) {
@@ -4454,9 +4457,7 @@ addEventListener('keyup', e => { keys[e.code] = 0; });
 cv.addEventListener('mousemove', e => { let x, y; if (locked()) { const r = cv.getBoundingClientRect(); x = clamp(mouse.x + e.movementX * W / r.width, 0, W - 1); y = clamp(mouse.y + e.movementY * H / r.height, 0, H - 1); } else [x, y] = toCanvas(e); const dx = x - mouse.x, dy = y - mouse.y; mouse.x = x; mouse.y = y;
   const sp = Math.hypot(dx, dy); AIM.flickV = Math.max(AIM.flickV, sp);
   const gain = player && player.aim && OPT.slow && AIM.hover ? AIM.hover.gain : 1;
-  if (gain < 1) { AIM.ox -= dx * (1 - gain); AIM.oy -= dy * (1 - gain); }
-  if (shAiming()) { if (AIM.lock) { AIM.lock.offx += dx * .45; AIM.lock.offy += dy * .45; } else { SHdx += dx * gain; SHdy += dy * gain; }   // v15/v18: shoulder view = mouse left/right turns, up/down tilts the camera + gun together; locked = small moves pick another part
-    if (locked()) { mouse.x = W / 2; mouse.y = H / 2 + YOFF; } } });   // v18 bug fix: with the mouse captured the virtual cursor used to hit the screen edge and stop the turn/tilt   // v15: shoulder view = left/right mouse turns the body + camera together
+  if (gain < 1) { AIM.ox -= dx * (1 - gain); AIM.oy -= dy * (1 - gain); } });
 cv.addEventListener('mousedown', e => { ensureAudio(); if (!locked()) [mouse.x, mouse.y] = toCanvas(e); if (e.button === 2) mouse.r = 1; if (e.button === 0) { mouse.l = 1; pressed.Fire = 1; } });
 addEventListener('mouseup', e => { if (e.button === 2) mouse.r = 0; if (e.button === 0) mouse.l = 0; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -4495,33 +4496,50 @@ function segBlock(a, bpt, f, skipWin) {   // first thing a bullet from a to b ru
   return [best, hb, glass.filter(g => g[0] < best)]; }
 // ---------- player ----------
 const AIM_P = [-50, -28, -10, 8, 28];
-function shPivot(yaw) { const p = player, sh = p.stance === 'prone' ? .5 : p.stance === 'crouch' ? 1.05 : 1.55, so = .32 + .06 * (OPT.shDist || 1.6); return [p.x + Math.cos(yaw) * so, p.y + Math.sin(yaw) * so, p.z + sh]; }   // v18: the point the shoulder camera turns about
 const headZ = () => player.stance === 'prone' ? .3 : player.stance === 'crouch' ? .85 : 1.6;
 function muzzle() { const p = player; if (p._m && p._m.muzzle && p.aim) return p._m.muzzle.slice();   // v18: the real barrel tip of the gun in the hand (moves with the aim)
   return muzzleEst(); }
 function muzzleEst() { const p = player, f = [Math.cos(p.face), Math.sin(p.face)], wp = WEAP[p.weapon], l = wp.long ? .85 : .55, h = (p.stance === 'stand' ? 1.36 : .98) + (p.onTop ? 0 : 0); return [p.x + f[0] * l, p.y + f[1] * l, p.z + h]; }
 function aimTarget(sx, sy) {   // what the screen point touches: a zombie part, else the world (floor / wall / prop)
   const ray = camRay(sx, sy);
-  if (SH > .5) { const p = player, nl = Math.hypot(CAM.fx, CAM.fy) || 1, nx = CAM.fx / nl, ny = CAM.fy / nl, dn = ray.d[0] * nx + ray.d[1] * ny; if (dn > 1e-4) { const t0 = ((p.x - ray.o[0]) * nx + (p.y - ray.o[1]) * ny + .2) / dn; if (t0 > 0) ray.o = v3add(ray.o, ray.d, t0); } }   // v16 bug fix (user): the eye is behind you, so a shelf at your back was the first thing the ray met and took every bullet; start the ray at your body
   const f = showFloor(player), w = worldHit(ray, f), live = zombies.filter(z => showFloor(z) === f && (z.state !== 'dead'));
   const zp = pickParts(ray, live, w.t + .01); if (zp) return { pt: zp.pt, z: zp.z, part: zp.part, ctr: zp.ctr }; return { pt: w.pt, b: w.b }; }
+// v21 EASY FREE AIM (user 2026-12-15: free top-down aim like Project Zomboid, but easy against near/far, crawling/standing zombies; test toggle OPT.assist).
+// The zombie nearest the cursor (on screen, measured to its real body parts) inside a radius that grows with distance becomes the TARGET.
+// The aim height/part is picked for you: the part under the cursor if you point right at one, otherwise head (crawler/lying = low head), or body when far (setting).
+// The big circle slides onto that part, the hands sway less, and a shot that lands just beside the part still counts. Cover that really stands between muzzle and part still takes the bullet.
+const LOWZ = z => z.type === 'crawler' || z.type === 'lying' || z.state === 'lie' || z.state === 'down' || z.state === 'rise';
+function segPx(x, y, a, b) { const ux = b[0] - a[0], uy = b[1] - a[1], l2 = ux * ux + uy * uy, t = l2 < 1e-6 ? 0 : clamp(((x - a[0]) * ux + (y - a[1]) * uy) / l2, 0, 1); return Math.hypot(x - a[0] - ux * t, y - a[1] - uy * t); }
+function partPt(J, part) { return part === 'head' ? J.h : part === 'body' ? (J.c && J.p ? [(J.c[0] + J.p[0]) / 2, (J.c[1] + J.p[1]) / 2, (J.c[2] + J.p[2]) / 2] : J.c) : (J.p && J.kl ? [(J.p[0] + J.kl[0]) / 2, (J.p[1] + J.kl[1]) / 2, (J.p[2] + J.kl[2]) / 2] : J.kl); }
+function zPxDist(z, J, sx, sy, only) { let dm = 1e9; for (const [part, a, b, r] of PARTS) { if (only && part !== only) continue; const A = J[a], B = b ? J[b] : J[a]; if (!A || !B) continue; const pa = P(...A), pb = P(...B), rp = FOC * r / Math.max(.1, pa[2]); dm = Math.min(dm, segPx(sx, sy, pa, pb) - rp); } return dm; }
+function seeable(z, dW) {   // v21: same seeing shape as the fog of war (r3 POST seeR): only zombies you can make out get aim help
+  const p = player; if (DAY || p.torchT > 0 && dW < 4.8) return true; if (POWER && MAP_ID === 'wh' && showFloor(p) === 0 && LAMPS_WH.some(([x, y]) => Math.hypot(z.x - x, z.y - y) < 3.2)) return true;
+  const cn = coneOf(), sm = t => t * t * (3 - 2 * t), a = Math.atan2(z.y - p.y, z.x - p.x), da = Math.abs(((a - p.face) % 6.2832 + 9.4248) % 6.2832 - 3.1416);
+  const k = sm(clamp((da - cn.ha) / .55, 0, 1)), Rr = da > Math.PI / 2 ? cn.n2 + (cn.n2 * .8 - cn.n2) * sm(clamp((da - Math.PI / 2) / (Math.PI / 2), 0, 1)) : cn.r2 + (cn.n2 - cn.r2) * k; return dW < Rr * .9; }
+function assistPick() { const p = player, f = showFloor(p); if (!p.aim || !OPT.assist) return null;
+  if (AIM.lock && AIM.lock.z.state !== 'dead') return { z: AIM.lock.z, part: AIM.lock.part, why: 'lock' };
+  let best = null; const prev = AIM.tgt && AIM.tgt.z;
+  for (const z of zombies) { if (z.state === 'dead' || showFloor(z) !== f) continue; const dW = Math.hypot(z.x - p.x, z.y - p.y); if (dW > OPT.aRange) continue;
+    if (dW > 1.2 && (!los(f, p, z) || !seeable(z, dW))) continue;   // only what you can really see (a wall between or pitch dark = no help)
+    const J = jointsOf(z); if (!J) continue; const Rp = OPT.aR * (1 + OPT.aK * dW / 10) * (z === prev ? 1.3 : 1), d = zPxDist(z, J, AIM.x, AIM.y);
+    if (d < Rp && (!best || d < best.d)) best = { z, d, dW, J }; }
+  if (!best) return null; const z = best.z, over = AIM.pick && AIM.pick.z === z ? AIM.pick.part : null;
+  const part = over || (OPT.aPart === 'head' ? 'head' : OPT.aPart === 'body' ? 'body' : LOWZ(z) || best.dW <= OPT.aHeadD ? 'head' : 'body');
+  return { z, part, why: over ? 'over' : 'auto' }; }
+function shotAt(sx, sy) {   // aimTarget + v21 forgiveness: a point just beside the target part still hits it
+  const t = aimTarget(sx, sy), tg = AIM.tgt; if (!tg || t.z === tg.z || !OPT.assist) return t;
+  if (t.z && t.z !== tg.z) return t;   // another body really is in the way on screen
+  const J = jointsOf(tg.z); if (!J) return t; if (zPxDist(tg.z, J, sx, sy, tg.part) > OPT.aForg) return t;
+  const pt = partPt(J, tg.part); return { pt: pt.slice(), z: tg.z, part: tg.part, ctr: pt, assisted: 1 }; }
 function updateAim(dt) { const p = player, wp = WEAP[p.weapon];
   // the virtual cursor: real mouse + offset; offset melts away when not over an enemy (or slowdown off)
   if (!(p.aim && OPT.slow && AIM.hover)) { const k = 1 - Math.pow(.002, dt); AIM.ox -= AIM.ox * k; AIM.oy -= AIM.oy * k; }
-  const shoulder = shMode() && p.aim && SH >= .97;
-  if (SHP && SH < .97) { const c = P(...SHP); AIM.sox = c[0] - mouse.x - AIM.ox; AIM.soy = c[1] - mouse.y - AIM.oy; } else if (SH >= .97) SHP = null;   // while the view swings, the cursor stays on the picked point
-  if (shoulder && !SHP) { AIM.x = W / 2 + PAN[0]; AIM.y = H / 2 + YOFF + PAN[1]; AIM.ox = AIM.oy = AIM.sox = AIM.soy = 0; }   // v18 (user: stuck high in the left alley): the crosshair is the view centre; the mouse turns + tilts the camera. The old fixed offset from the aim start is gone
-  else AIM.x = clamp(mouse.x + AIM.ox + (AIM.sox || 0), 4, W - 4), AIM.y = clamp(mouse.y + AIM.oy + (AIM.soy || 0), 4, H - 4);
+  AIM.x = clamp(mouse.x + AIM.ox, 4, W - 4); AIM.y = clamp(mouse.y + AIM.oy, 4, H - 4);
   // soft lock (07 ช5): stays on the locked part as the zombie moves; a flick or leaving the body breaks it
   if (AIM.lock) { const L0 = AIM.lock, z = L0.z, J = z.state !== 'dead' && jointsOf(z); let ok = !!J && p.aim && OPT.lock;
-    if (ok && AIM.flickV > (shoulder ? 70 : 45)) { ok = false; say('หลุดล็อก (สะบัดเมาส์)', .9); }
-    if (ok && shoulder) {   // v18: the camera turns to keep the locked part under the crosshair (the crosshair itself stays in the middle)
-      const c = P(...J[L0.key]), ex = c[0] + L0.offx - AIM.x, ey = c[1] + L0.offy - AIM.y, k = 1 - Math.pow(.0005, dt);
-      SHY -= Math.atan(ex / FOC) * k; SHPI = clamp(SHPI + Math.atan(ey / FOC) * k, SHPI_MIN, SHPI_MAX);
-      const ax = c[0] + L0.offx, ay = c[1] + L0.offy, t = aimTarget(ax, ay); if (!t.z || t.z !== z) { if (Math.hypot(L0.offx, L0.offy) > 40) ok = false; }   // the anchor on the body (not the lagging view centre) decides the part
-      else if (t.part !== L0.part) { L0.part = t.part; L0.key = t.part === 'head' ? 'h' : t.part === 'body' ? 'c' : 'kl'; const c2 = P(...J[L0.key]); L0.offx = ax - c2[0]; L0.offy = ay - c2[1]; } }
-    else if (ok) { const c = P(...J[L0.key]); const dxm = (mouse.x - L0.mx), dym = (mouse.y - L0.my); L0.mx = mouse.x; L0.my = mouse.y; L0.offx += dxm * .45; L0.offy += dym * .45;   // small moves inside the body: change part slowly
-      AIM.x = c[0] + L0.offx; AIM.y = c[1] + L0.offy; AIM.ox = AIM.x - mouse.x - (AIM.sox || 0); AIM.oy = AIM.y - mouse.y - (AIM.soy || 0);
+    if (ok && AIM.flickV > 45) { ok = false; say('หลุดล็อก (สะบัดเมาส์)', .9); }
+    if (ok) { const c = P(...J[L0.key]); const dxm = (mouse.x - L0.mx), dym = (mouse.y - L0.my); L0.mx = mouse.x; L0.my = mouse.y; L0.offx += dxm * .45; L0.offy += dym * .45;   // small moves inside the body: change part slowly
+      AIM.x = c[0] + L0.offx; AIM.y = c[1] + L0.offy; AIM.ox = AIM.x - mouse.x; AIM.oy = AIM.y - mouse.y;
       const t = aimTarget(AIM.x, AIM.y); if (!t.z || t.z !== z) { if (Math.hypot(L0.offx, L0.offy) > 26) { ok = false; } } else if (t.part !== L0.part) { L0.part = t.part; L0.key = t.part === 'head' ? 'h' : t.part === 'body' ? 'c' : 'kl'; L0.offx = AIM.x - P(...J[L0.key])[0]; L0.offy = AIM.y - P(...J[L0.key])[1]; } }
     if (!ok) AIM.lock = null; }
   AIM.flickV = Math.max(0, AIM.flickV - dt * 400);
@@ -4530,18 +4548,20 @@ function updateAim(dt) { const p = player, wp = WEAP[p.weapon];
     if (AIM.hover && AIM.hover.z === t.z && AIM.hover.part === t.part) AIM.hoverT += dt; else AIM.hoverT = 0; AIM.hover = { z: t.z, part: t.part, gain };
     if (p.aim && OPT.lock && !AIM.lock && AIM.hoverT > .15 && AIM.flickV < 22) { /* only once the hand has settled on that part */ const key = t.part === 'head' ? 'h' : t.part === 'body' ? 'c' : 'kl', J = jointsOf(t.z), c = P(...J[key]); AIM.lock = { z: t.z, part: t.part, key, offx: AIM.x - c[0], offy: AIM.y - c[1], mx: mouse.x, my: mouse.y }; } }
   else { AIM.hover = null; AIM.hoverT = 0; }
+  AIM.tgt = assistPick(); AIM.asst += ((AIM.tgt ? 1 : 0) - (AIM.asst || 0)) * (1 - Math.pow(.0005, dt));   // v21 easy aim target
   // two circles (07 ช1): big = where the shot may land, sways with the hands; small = where it goes now, wanders inside the big one
   const sk = OPT.skill / 100, fear = p.fear;
   const r = clamp((wp.base || 14) * (1.75 - p.focus * .95) * (1 - .55 * sk) + (p.lastMove < .6 ? 10 : 0) + p.recoil * 22 + (p.hp < 35 ? 6 : 0) + fear * 6 + (p.stance === 'crouch' ? -2 : p.stance === 'prone' ? -4 : 0), 3, 64);
-  AIM.r += (r - AIM.r) * (1 - Math.pow(.001, dt)); AIM.wt += dt; const T = AIM.wt, amp = (1 - .78 * sk) * (.5 + .5 * (1 - p.focus)) * (6 + fear * 6) + p.recoil * 8;
+  AIM.r += (r - AIM.r) * (1 - Math.pow(.001, dt)); AIM.wt += dt; const ak2 = AIM.tgt ? OPT.aPull * .5 : 0, T = AIM.wt, amp = ((1 - .78 * sk) * (.5 + .5 * (1 - p.focus)) * (6 + fear * 6) + p.recoil * 8) * (1 - ak2);   // v21: steadier hands on an assisted target
   let bx = AIM.x + (Math.sin(T * 1.3) * .7 + Math.sin(T * 3.1 + 1) * .3) * amp, by = AIM.y + (Math.cos(T * 1.1) * .6 + Math.sin(T * 2.7 + 2) * .4) * amp;
-  if (t.z && OPT.magnet) { const c = P(...t.ctr); bx += (c[0] - bx) * .18; by += (c[1] - by) * .18; }   // light magnetism toward the part under the cursor
-  AIM.bx = bx; AIM.by = by; const wr = AIM.r * .85, ws = 1.4 + (1 - sk) * 1.6;
+  if (AIM.tgt) { const J = jointsOf(AIM.tgt.z), c = J && P(...partPt(J, AIM.tgt.part)); if (c) { const k2 = OPT.aPull * Math.min(1, AIM.asst * 1.4); bx += (c[0] - bx) * k2; by += (c[1] - by) * k2; } }   // v21: the big circle slides onto the target part
+  else if (t.z && OPT.magnet) { const c = P(...t.ctr); bx += (c[0] - bx) * .18; by += (c[1] - by) * .18; }   // light magnetism toward the part under the cursor
+  AIM.bx = bx; AIM.by = by; const wr = AIM.r * .85 * (1 - ak2), ws = 1.4 + (1 - sk) * 1.6;
   AIM.sx = bx + (Math.sin(T * ws * 1.7) * .6 + Math.sin(T * ws * 2.9 + 4) * .4) * wr; AIM.sy = by + (Math.cos(T * ws * 1.3 + 1) * .6 + Math.sin(T * ws * 3.7) * .4) * wr;
   // aim height from what the small circle touches (07 ช4): pitch from the muzzle to that point picks one of 5 aim poses
-  const tt = aimTarget(AIM.sx, AIM.sy); AIM.shot = tt; const m = [p.x, p.y, p.z + (p.stance === 'stand' ? 1.42 : p.stance === 'crouch' ? 1.0 : .35)], hd = Math.hypot(tt.pt[0] - p.x, tt.pt[1] - p.y), pitch = Math.atan2(tt.pt[2] - m[2], Math.max(.3, hd)) * 180 / Math.PI;
+  const tt = shotAt(AIM.sx, AIM.sy); AIM.shot = tt; const m = [p.x, p.y, p.z + (p.stance === 'stand' ? 1.42 : p.stance === 'crouch' ? 1.0 : .35)], hd = Math.hypot(tt.pt[0] - p.x, tt.pt[1] - p.y), pitch = Math.atan2(tt.pt[2] - m[2], Math.max(.3, hd)) * 180 / Math.PI;
   let bi = 0, bd = 1e9; AIM_P.forEach((a, i) => { if (Math.abs(a - pitch) < bd) { bd = Math.abs(a - pitch); bi = i; } }); p.aimLvl = bi; p.aimPitch = pitch;
-  if (p.aim && !(shMode() && SH < .9)) p.face = Math.atan2(tt.pt[1] - p.y, tt.pt[0] - p.x); }
+  if (p.aim) p.face = Math.atan2(tt.pt[1] - p.y, tt.pt[0] - p.x); }
 function updatePlayer(dt) {
   const p = player; p.swayT += dt; p.recoil = Math.max(0, p.recoil - dt * 2.2); p.cd -= dt; p.lastMove += dt; p._sideMsg = Math.max(0, p._sideMsg - dt); p.footHurt = Math.max(0, p.footHurt - dt);
   // fear + heart (HUD ECG, wider sway)
@@ -4573,15 +4593,11 @@ function updatePlayer(dt) {
   if (keys.KeyE && p._clearWin) clearShards(dt); else p._clearWin = null;
   if (pressed.Space) spaceAct();
   const wasAim = p.aim; p.aim = mouse.r ? 1 : 0;
-  if (shMode()) { if (p.aim && !wasAim && !p.dead) { const t = aimTarget(AIM.x, AIM.y), d = Math.atan2(t.pt[1] - p.y, t.pt[0] - p.x); if (SH < .05) { SHY = d - Math.PI / 2; p.face = d; SHP = t.pt.slice(); const T = t.pt;   // v18: also tilt so the picked point ends in the view centre (yaw from the shoulder pivot, 2 passes)
-        for (let i = 0; i < 2; i++) { const pv = shPivot(SHY); SHY = Math.atan2(T[1] - pv[1], T[0] - pv[0]) - Math.PI / 2; }
-        const pv = shPivot(SHY); SHPI = clamp(Math.atan2(pv[2] - T[2], Math.max(.4, Math.hypot(T[0] - pv[0], T[1] - pv[1]))), SHPI_MIN, SHPI_MAX); } }   // v14: the view swings round behind the shoulder toward what you pointed at
-    if (!p.aim) { AIM.sox = 0; AIM.soy = 0; SHP = null; } }
   if (p.aim && p.torchT > 0 && WEAP[p.weapon].gun) { p.torchT = 0; say('ดับคบไฟเพื่อจับปืนสองมือ', 1.6); }
   if (p.aim) { p.focus = Math.min(1, p.focus + dt * 1.25); p.moving = 0;
     if (!p.onTop && p.stance !== 'prone') {   // v20 STANDARD (user 2026-12-15 "การเดินขณะเล็งผ่าน เอาเข้าระบบจริง", rule 07 ข1): slow walk while aiming, facing stays on the aim, no running
       let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-      if (mx || my) { const Y = OPT.cam === 'follow' || SH > .5 ? CAM.yaw : tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
+      if (mx || my) { const Y = tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
         move(p, wx / l * sp * dt, wy / l * sp * dt); p.walk += dt * sp * 4.2; p.lastMove = 0; p.aimMove = sp; } else p.aimMove = 0; } else p.aimMove = 0;
     if (p.stoneMode) { if (pressed.Fire) throwStone(); }
     else if (WEAP[p.weapon].melee) { if (pressed.Fire && p.cd <= 0) startAct('swing', .75); }
@@ -4589,8 +4605,6 @@ function updatePlayer(dt) {
   else { p.focus = 0; if (pressed.Fire) say('ต้องเล็งก่อนโจมตี (คลิกขวาค้าง)', 1.6);
     let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     if (tiltOn() && (mx || my)) { const Y = tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; }   // v20 tilted view: W = up on screen
-    if (OPT.cam === 'follow' && (mx || my)) { const Y = CAM.yaw, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; }   // v13 turning camera: W = forward on screen, A/D = screen left/right
-    if (OPT.cam === 'follow' && !(mx || my)) { const w = unproj(mouse.x, mouse.y, p.z); p.face = Math.atan2(w[1] - p.y, w[0] - p.x); }   // standing still: look where the mouse points
     if (mx || my) { const l = Math.hypot(mx, my), run = (keys.ShiftLeft || keys.ShiftRight) && p.stance === 'stand' && !p.onTop, sp = (p.stance === 'prone' ? .35 : p.stance === 'crouch' ? .8 : run ? 3.0 : 1.4) * (p.footHurt > 0 ? .6 : 1);
       p.face = Math.atan2(my, mx); const ox = p.x, oy = p.y; if (p.onTop) moveTop(mx / l * sp * dt, my / l * sp * dt); else move(p, mx / l * sp * dt, my / l * sp * dt); p.walk += dt * sp * 4.2; p.moving = sp; p.lastMove = 0;
       p.stepT -= dt * sp; if (p.stepT < 0) { p.stepT = 1.05; const gl = onShards(p); if (p.stance !== 'prone' && p.stance !== 'crouch') { sfx(gl ? 'stepGlass' : (p.lay === 0 && !inside(p.x, p.y)) ? 'stepRoad' : 'stepWood', sp > 2 ? .5 : .3); if (sp > 2) noise(p, 5); } }
@@ -4629,7 +4643,7 @@ function fire() { const p = player, wp = WEAP[p.weapon]; if (p.cd > 0) return;
   for (let k = 0; k < pellets; k++) {
     let sx = AIM.sx, sy = AIM.sy; if (pellets > 1) { const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * AIM.r * .45; sx += Math.cos(a) * rr; sy += Math.sin(a) * rr; }
     if (wp.auto) { sx += rnd(-1, 1) * p.recoil * 10; sy += rnd(-1, 1) * p.recoil * 10; }   // long bursts bloom (07 ฉ14)
-    const tg = aimTarget(sx, sy); let end = tg.pt, label = 'ไม่โดนอะไร', col = '#ffffff';
+    const tg = shotAt(sx, sy); let end = tg.pt, label = 'ไม่โดนอะไร', col = '#ffffff';
     // bullets fly from the muzzle to the aimed point; anything in between (walls, props, another body) takes it (05 ข3, 07 ฉ6)
     const [tb, hb, glass] = segBlock(mz, end, f); for (const [, wb] of glass) glassHit(wb, true);
     if (tg.b && tg.b.kind === 'window' && !tg.b.broken && !glass.some(q => q[1] === tg.b) && tb > .98) { glassHit(tg.b, true); label = 'โดนกระจก'; col = '#9fd0e0'; }
@@ -4953,10 +4967,17 @@ function drawAimHud() { const p = player; if (!running && !p) return;
   g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.arc(AIM.bx, AIM.by, AIM.r, 0, 7); g.stroke();
   g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(AIM.sx, AIM.sy, 4, 0, 7); g.stroke(); g.fillStyle = col; g.fillRect(AIM.sx - 1, AIM.sy - 1, 2, 2);
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 4, cy); g.lineTo(cx + 4, cy); g.moveTo(cx, cy - 4); g.lineTo(cx, cy + 4); g.stroke();
+  // v21 target highlight: corner frame round the whole zombie + a pulsing ring on the part that will be hit, so you know what the shot goes for
+  if (AIM.tgt) { const z = AIM.tgt.z, J = jointsOf(z); if (J) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const k of ['h', 'c', 'p', 'kl', 'kr', 'fl', 'fr']) if (J[k]) { const q = P(...J[k]); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+      const pd = 12; x0 -= pd; y0 -= pd + 4; x1 += pd; y1 += pd; const cc = AIM.tgt.part === 'head' ? '#ff5a4e' : AIM.tgt.part === 'body' ? '#7fe08a' : '#8fd0ff', e = 9, al = .55 + .45 * Math.min(1, AIM.asst || 0);
+      g.save(); g.globalAlpha = al; g.strokeStyle = cc; g.lineWidth = 2; g.beginPath();
+      for (const [X, Y, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x1, y1, -1, -1], [x0, y1, 1, -1]]) { g.moveTo(X, Y + sy * e); g.lineTo(X, Y); g.lineTo(X + sx * e, Y); } g.stroke();
+      const c = P(...partPt(J, AIM.tgt.part)), pr = (AIM.tgt.part === 'head' ? 9 : 13) + Math.sin(AIM.wt * 8) * 2; g.lineWidth = 2.5; g.beginPath(); g.arc(c[0], c[1], pr, 0, 7); g.stroke();
+      g.font = '600 13px system-ui,sans-serif'; g.fillStyle = cc; g.textAlign = 'left'; g.fillText('เป้า: ' + PART_TH[AIM.tgt.part] + (AIM.tgt.why === 'auto' ? ' (อัตโนมัติ)' : AIM.tgt.why === 'lock' ? ' (ล็อก)' : '') + (LOWZ(z) ? ' · ต่ำ' : ''), x1 + 6, y0 + 10); g.restore(); } }
   // soft lock brackets (07 ช5)
   if (AIM.lock) { const J = jointsOf(AIM.lock.z); if (J) { const c = P(...J[AIM.lock.key]), r = AIM.lock.part === 'head' ? 14 : 22; g.strokeStyle = '#ffd166'; g.lineWidth = 2; g.beginPath();
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(c[0] + sx * r, c[1] + sy * (r - 6)); g.lineTo(c[0] + sx * r, c[1] + sy * r); g.lineTo(c[0] + sx * (r - 6), c[1] + sy * r); } g.stroke(); } }
-  if (onZ) { g.font = '600 13px system-ui,sans-serif'; g.fillStyle = col; g.fillText(PART_TH[AIM.shot.part] + (AIM.hover ? ' · ช้าลง' : ''), AIM.bx + AIM.r + 6, AIM.by - 8); }
+  if (onZ && !AIM.tgt) { g.font = '600 13px system-ui,sans-serif'; g.fillStyle = col; g.fillText(PART_TH[AIM.shot.part] + (AIM.hover ? ' · ช้าลง' : ''), AIM.bx + AIM.r + 6, AIM.by - 8); }
 }
 // ======================================================================
 // R3 (2026-12-14, user: "เดินสาย 3D", rule 01 ข10): the scene is REAL 3D in three.js / WebGL.
@@ -5264,7 +5285,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v20 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v21 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5401,7 +5422,7 @@ function syncWorld() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh';
   // characters
   if (M3.ready) { M3.dt = running ? __dt : 0;
     poseChar(p, 'p'); p._m.root.visible = true; setAlphaChar(p._m, 1);   // v19 (user 2026-12-15, rule 04 ซ7): never faded in the over-the-shoulder view (was .5)
-    for (const z of zombies) { const m = poseChar(z, 'z'); const zf = showFloor(z); m.root.visible = (zf === f || (f === 0 && z.lay === 2)) && (los(f, p, z) || Math.hypot(z.x - p.x, z.y - p.y) < 1.2 || z.state === 'dead'); }
+    for (const z of zombies) { const m = poseChar(z, 'z'); const zf = showFloor(z); m.root.visible = zf === f || (f === 0 && z.lay === 2); }   // v21 (user 2026-12-15, rule 05 ฉ5): a zombie out of sight is never removed; walls and the fog of war cover/darken it like everything else
     if (M3.frame % 60 === 0 || M3.all.length > zombies.length + 1) M3.gc(); }
 }
 function setAlphaChar(m, al) { if (m._al === al) return; m._al = al; setAlpha(m.inner, al); if (m.prop) setAlpha(m.prop, al); }
@@ -5591,34 +5612,17 @@ function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(fr
     doorFade = Math.max(0, doorFade - dt);
     for (const m of msgs) m.life -= dt; msgs = msgs.filter(m => m.life > 0); shake = Math.max(0, shake - dt * 25); flash = Math.max(0, flash - dt * 9); pressed = {}; }
   // camera: follow, no tilt while walking; while aiming it leans toward the aim and tilts a little (rule 04 ซ2)
-  const p = player, ak = p.aim ? p.focus : 0, k = 1 - Math.pow(.004, dt), inB = MAP_ID === 'shop' && OPT.cam !== 'follow' && p.x > 0 && p.x < 4 && p.y > 0;
+  const p = player, ak = p.aim ? p.focus : 0, k = 1 - Math.pow(.004, dt), inB = MAP_ID === 'shop' && p.x > 0 && p.x < 4 && p.y > 0;
   const ex = inB ? 2 : p.x;   // inside the narrow shophouse the eye stays near the middle so both side walls splay like the ref
   CAM.dist = OPT.camDist || 11.5;
-  SH += ((shMode() && p.aim && !p.dead ? 1 : 0) - SH) * (1 - Math.pow(.0004, dt)); if (SH < .002) SH = 0; if (SH > .998) SH = 1;   // v14: ~.25 s swing in/out
-  if (shMode() && p.aim && SH > .9 && running) {   // cursor in the left/right edge band (or the real mouse at the window edge) turns the view
-    SHY -= SHdx * .0032; SHPI = clamp(SHPI + SHdy * .0032, SHPI_MIN, SHPI_MAX); const e = mouse.x < 6 ? 1 : mouse.x > W - 6 ? -1 : 0; SHY += e * .9 * dt;
-    const ev = mouse.y < 6 ? -1 : mouse.y > H - 6 ? 1 : 0; SHPI = clamp(SHPI + ev * .7 * dt, SHPI_MIN, SHPI_MAX); }   // v18: up/down tilts the camera (and the gun) too
-  SHdx = 0; SHdy = 0;
-  if (OPT.cam === 'follow') {   // v13 (user test, card "เป็นตัวเลือกทดลองเท่านั้น"): the view turns toward where you look = the mouse.
-    // Mouse straight above the character = keep the view; mouse to the right = the view keeps turning right until you bring it back (like turning your head).
-    const pa = P(p.x, p.y, p.z + 1), rel = Math.atan2(-(AIM.y - pa[1]), AIM.x - pa[0]) - Math.PI / 2, rr = ((rel % 6.2832) + 9.4248) % 6.2832 - 3.1416, dead = .14;
-    const ex2 = Math.sign(rr) * Math.max(0, Math.abs(rr) - dead); if (running && !p.dead) CAM.yaw += ex2 * (p.aim ? .7 : 2.4) * dt; }
-  else if (shMode() && SH > 0) { const ty = p.aim ? SHY : tiltRad(), dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (p.aim && SH > .9 ? 1 : 1 - Math.pow(.0004, dt)); }
-  else { const ty = tiltRad(), dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (1 - Math.pow(.001, dt)); if (Math.abs(CAM.yaw - ty) < .002) CAM.yaw = ty; }   // v20: settles on the tilt angle (0 = straight, rule 04 ซ6)
-  if (SH > 0) {   // v14 over-the-shoulder: eye ~4.2 m behind, look point at the right shoulder, low pitch (test toggle only, 04 ซ6 note)
-    const rx = Math.cos(CAM.yaw), ry = Math.sin(CAM.yaw), sh = p.stance === 'prone' ? .5 : p.stance === 'crouch' ? 1.05 : 1.55, m = (a, b) => a + (b - a) * SH, tp = p.aim ? SHPI : 4 * Math.PI / 180;
-    const so = .32 + .06 * (OPT.shDist || 1.6);   // look point just right of the shoulder: character on the left third, crosshair in the middle (RE4-6/9)
-    const bx = CAM.x + (ex - CAM.x) * k, by = CAM.y + (p.y - CAM.y) * k, bz = CAM.z + (p.z + .9 - CAM.z) * k;   // base = the normal follow view
-    CAM.x = m(bx, p.x + rx * so); CAM.y = m(by, p.y + ry * so); CAM.z = m(bz, p.z + sh);
-    let sd = OPT.shDist || 1.6; const sp0 = Math.sin(tp), zc = showFloor(p) * FLR + HC - .2, zf = p.z + .25, pz = p.z + sh;   // v18: the eye stays under the ceiling when looking down and above the floor when looking up
-    if (sp0 > .01 && pz + sd * sp0 > zc) sd = Math.max(.5, (zc - pz) / sp0); if (sp0 < -.01 && pz + sd * sp0 < zf) sd = Math.max(.5, (zf - pz) / sp0);
-    CAM.dist = m(CAM.dist, sd); CAM.pitch = m(CAM.pitch + ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k, tp); }   // v18: pitch follows the aim up/down (user 2026-12-15); was a fixed 4 deg   // v16: ~1.6 m behind (was 4.2). v17: pitch 4 deg (was 9) so the real ceiling shows (user 2026-12-14)
-  else { CAM.x += (ex - CAM.x) * k; CAM.y += (p.y - CAM.y) * k; CAM.z += (p.z + .9 - CAM.z) * k; CAM.pitch += ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k; }
-  const snap = SH > 0 ? (v => v) : (v => Math.round(v * 40) / 40); const keep = [CAM.x, CAM.y, CAM.z]; CAM.x = snap(CAM.x); CAM.y = snap(CAM.y); CAM.z = snap(CAM.z); setCam(); CAM.x = keep[0]; CAM.y = keep[1]; CAM.z = keep[2];   // eye snapped to a 2.5 cm grid: less shimmer
+  { const ty = tiltRad(), dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (1 - Math.pow(.001, dt)); if (Math.abs(CAM.yaw - ty) < .002) CAM.yaw = ty; }   // v20: settles on the tilt angle (0 = straight, rule 04 ซ6)
+  { CAM.x += (ex - CAM.x) * k; CAM.y += (p.y - CAM.y) * k; CAM.z += (p.z + .9 - CAM.z) * k; CAM.pitch += ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k; }
+  const snap = v => Math.round(v * 40) / 40; const keep = [CAM.x, CAM.y, CAM.z]; CAM.x = snap(CAM.x); CAM.y = snap(CAM.y); CAM.z = snap(CAM.z); setCam(); CAM.x = keep[0]; CAM.y = keep[1]; CAM.z = keep[2];   // eye snapped to a 2.5 cm grid: less shimmer
   // aiming leans the view toward the aim (screen pan, the eye itself does not move so walls keep their sides)
-  const pa = P(p.x, p.y, p.z + 1), pb = P(p.x + Math.cos(p.face) * 2.2 * ak, p.y + Math.sin(p.face) * 2.2 * ak, p.z + 1);
-  const tpx = W / 2 - (pa[0] - PAN[0]) - (pb[0] - pa[0]), tpy = H / 2 + YOFF - (pa[1] - PAN[1]) - (pb[1] - pa[1]);
-  { PAN[0] += (tpx * (1 - SH) - PAN[0]) * k; PAN[1] += (tpy * (1 - SH) - PAN[1]) * k; } if (SH > .9) { PAN[0] *= .5; PAN[1] *= .5; } PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
+  // v21: the lean follows the CURSOR on screen (not the body's facing): with free aim the facing follows the target, so a facing-based lean slid the world under a still cursor and the target flipped back and forth
+  const pa = P(p.x, p.y, p.z + 1); let lx = (mouse.x - pa[0]) * .3 * ak, ly = (mouse.y - pa[1]) * .3 * ak; const ll = Math.hypot(lx, ly), lm = 150; if (ll > lm) { lx *= lm / ll; ly *= lm / ll; }
+  const tpx = W / 2 - (pa[0] - PAN[0]) - lx, tpy = H / 2 + YOFF - (pa[1] - PAN[1]) - ly;
+  PAN[0] += (tpx - PAN[0]) * k; PAN[1] += (tpy - PAN[1]) * k; PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
   cv.style.cursor = running ? 'none' : 'crosshair';
   render(dt); requestAnimationFrame(frame); }
 // ---------- UI ----------
@@ -5629,9 +5633,8 @@ const $ = id => document.getElementById(id);
 $('mapS').value = MAP_ID; $('mapS').onchange = () => { MAP_ID = $('mapS').value; try { localStorage.setItem('tdp_map', MAP_ID); } catch (_) { } $('go').textContent = 'เริ่ม (แผนที่ใหม่)'; };
 function saveOpt() { try { localStorage.setItem('tdp_aimopt', JSON.stringify(OPT)); } catch (_) { } }
 $('skS').value = OPT.skill; $('skV').textContent = OPT.skill; $('skS').oninput = () => { OPT.skill = +$('skS').value; $('skV').textContent = OPT.skill; saveOpt(); };
-for (const k of ['slow', 'magnet', 'lock', 'shotDbg']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
-$('camS').value = OPT.cam; $('camS').onchange = () => { OPT.cam = $('camS').value; saveOpt(); };
-for (const [id, k, unit] of [['sdS', 'shDist'], ['znS', 'zn'], ['tiS', 'tilt'], ['egS', 'endGap'], ['emS', 'endMax']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
+for (const k of ['slow', 'magnet', 'lock', 'shotDbg', 'assist']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
+for (const [id, k, unit] of [['aRS', 'aR'], ['aKS', 'aK'], ['aPS', 'aPull'], ['aFS', 'aForg'], ['aHS', 'aHeadD'], ['znS', 'zn'], ['tiS', 'tilt'], ['egS', 'endGap'], ['emS', 'endMax']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
 // v19 pixel look controls (01 ข9) + walk while aiming toggle
 function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; if (typeof setPix === 'function') setPix(OPT); }
 $('pxS').oninput = () => { OPT.pix = +$('pxS').value; saveOpt(); syncPixUI(); }; $('lvS').oninput = () => { OPT.lv = +$('lvS').value; saveOpt(); syncPixUI(); };
@@ -5639,6 +5642,7 @@ for (const k of ['dith', 'crisp', 'outl']) $('o_' + k).onchange = () => { OPT[k]
 syncPixUI();
 $('o_endless').checked = !!OPT.endless; $('o_endless').onchange = () => { OPT.endless = $('o_endless').checked ? 1 : 0; if (OPT.endless) { ZOMBIES_ON = true; zT.checked = true; try { localStorage.setItem('tdp_zombies', '1'); } catch (_) { } if (game) game.endT = 2; } saveOpt(); };
 for (const bt of document.querySelectorAll('[data-tilt]')) bt.onclick = () => { OPT.tilt = +bt.dataset.tilt; $('tiS').value = OPT.tilt; $('tiV').textContent = OPT.tilt; saveOpt(); };
+$('aPart').value = OPT.aPart; $('aPart').onchange = () => { OPT.aPart = $('aPart').value; saveOpt(); };   // v21 easy aim part
 $('o_fs').checked = !!OPT.fs; $('o_fs').onchange = () => { OPT.fs = $('o_fs').checked ? 1 : 0; saveOpt(); if (!OPT.fs) unlockAll(); };
 // v16 forced fullscreen + pointer lock (user: the mouse kept leaving the window, so turning failed). Only a click may ask for them (artifact frame rules).
 const locked = () => document.pointerLockElement === cv;
@@ -5680,6 +5684,6 @@ function drawChkMarks() { if (!chkMarks) return; if (performance.now() - chkMark
 function fit() { const s = Math.min(innerWidth / W, innerHeight / H); for (const c of [cv, glc]) { c.style.width = W * s + 'px'; c.style.height = H * s + 'px'; } } addEventListener('resize', fit); fit();
 reset(); requestAnimationFrame(frame);
 window.__headScreen = () => { const z = zombies.find(z => z.state !== 'dead'); if (!z) return null; const gj = zGeom(z); return [gj.head[0], gj.head[1]]; };
-window.__T = { get PROPS() { return PROPS; }, get L() { return L; }, inRoomSouth, boxCovers, get running() { return running; }, aimTarget, get shots() { return shots; }, DOORS, get C() { return C; }, get CAM() { return CAM; }, get SH() { return SH; }, get player() { return player; }, get zombies() { return zombies; }, get AIM() { return AIM; }, start, reset, addZ, spawnOutside, fire, setZ(v) { zT.checked = v; }, mouse, keys, pressed: () => pressed, setPressed(k) { pressed[k] = 1; }, P: (...a) => P(...a), jointsOf, get M3() { return M3; }, OPT, DOORS, WINS, setPower(v) { POWER = v; syncLightUI(); }, setDay(v) { DAY = v; syncLightUI(); } };
+window.__T = { WEAP, losTest: (f, a, b) => los(f, a, b), get PROPS() { return PROPS; }, get L() { return L; }, inRoomSouth, boxCovers, get running() { return running; }, aimTarget, get shots() { return shots; }, DOORS, get C() { return C; }, get CAM() { return CAM; }, get SH() { return SH; }, get player() { return player; }, get zombies() { return zombies; }, get AIM() { return AIM; }, start, reset, addZ, spawnOutside, fire, setZ(v) { zT.checked = v; }, mouse, keys, pressed: () => pressed, setPressed(k) { pressed[k] = 1; }, P: (...a) => P(...a), jointsOf, get M3() { return M3; }, OPT, DOORS, WINS, setPower(v) { POWER = v; syncLightUI(); }, setDay(v) { DAY = v; syncLightUI(); } };
 }
 </script></body></html>
