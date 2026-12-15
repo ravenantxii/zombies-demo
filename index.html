@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v18</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v19</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -25,9 +25,9 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 </style></head><body>
 <canvas id="gl" style="image-rendering:pixelated;cursor:none"></canvas>
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
-<div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v18 · ตัวละคร: กำลังโหลด…</div>
+<div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v19 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v18 โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v19 โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -38,13 +38,19 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <label><input type="checkbox" id="dayT"> กลางวัน</label>
 <label><input type="checkbox" id="powT"> ไฟฟ้าติด (คัตเอาท์ผนังซ้าย E)</label>
 <label>ฟิลเตอร์สี <select id="gS" class="sel"></select></label>
+<label>ขนาดพิกเซล <input type="range" id="pxS" min="1" max="6" step="1" style="width:110px;height:auto"> <b id="pxV"></b> <small>(1 = คม ไม่แตกพิกเซล, เดิม 2)</small></label>
+<label>จำนวนระดับสี <input type="range" id="lvS" min="4" max="32" step="1" style="width:110px;height:auto"> <b id="lvV"></b> <small>(เดิม 10)</small></label>
+<label><input type="checkbox" id="o_dith"> ลายจุด (dither)</label>
+<label><input type="checkbox" id="o_crisp"> โหมดพิกเซลคม (ไม่มีลายจุด + เส้นขอบ)</label>
+<label><input type="checkbox" id="o_outl"> เส้นขอบรอบตัวละคร/วัตถุ</label>
 </div><div>
 <label>สกิลยิง <input type="range" id="skS" min="0" max="100" step="5" style="width:150px;height:auto"> <b id="skV"></b></label>
 <label><input type="checkbox" id="o_slow"> เล็งช้าลงเมื่อเมาส์อยู่บนซอมบี้</label>
 <label><input type="checkbox" id="o_magnet"> ดูดเข้าหาส่วนที่เล็งเบาๆ</label>
 <label><input type="checkbox" id="o_lock"> ล็อกเป้าอ่อน (ค้าง 0.15 วิ, สะบัดเมาส์หลุด)</label>
 <label><input type="checkbox" id="o_shotDbg"> แสดงเส้นทางกระสุน</label>
-<label>กล้อง <select id="camS" class="sel"><option value="fixed">ตายตัว ไม่หมุน (กฎ 04 ซ6)</option><option value="shoulder">ทดลอง: เดินมุมปกติ กดเล็ง = มุมข้ามไหล่ (เลื่อนเมาส์ซ้าย/ขวา = หันตัวพร้อมกล้อง)</option><option value="follow">ทดลอง: หมุนตามทิศที่มอง (เลื่อนเมาส์ไปข้างไหน ภาพหมุนไปทางนั้น · W เดินไปข้างหน้าจอ)</option></select></label>
+<label><input type="checkbox" id="o_aimWalk"> ทดลอง: เดินช้าขณะเล็งได้ (WASD)</label>
+<label>กล้อง <select id="camS" class="sel"><option value="fixed">ตายตัว ไม่หมุน (กฎ 04 ซ6)</option><option value="shoulder">ทดลอง: เดินมุมปกติ กดเล็ง = มุมข้ามไหล่ (เลื่อนเมาส์ซ้าย/ขวา = หันตัวพร้อมกล้อง)</option><option value="cctv">ทดลอง: กล้องวงจรปิดแบบ RE เก่า (หลายมุมตายตัว ข้ามโซนตัดภาพ · กดเล็ง = ข้ามไหล่)</option><option value="follow">ทดลอง: หมุนตามทิศที่มอง (เลื่อนเมาส์ไปข้างไหน ภาพหมุนไปทางนั้น · W เดินไปข้างหน้าจอ)</option></select></label>
 <label>ระยะกล้อง <input type="range" id="cdS" min="9" max="17" step="0.5" style="width:150px;height:auto"> <b id="cdV"></b> ม.</label>
 <label>ระยะกล้องข้ามไหล่ <input type="range" id="sdS" min="1" max="4.2" step="0.1" style="width:150px;height:auto"> <b id="sdV"></b> ม.</label>
 <label>ซอมบี้ตอนเริ่ม <input type="range" id="znS" min="0" max="6" step="1" style="width:150px;height:auto"> <b id="znV"></b> ตัว (เริ่มรอบใหม่)</label>
@@ -4120,7 +4126,7 @@ function __getText(p) { return __getAB(p).then(a => new TextDecoder().decode(a))
 const cv = document.getElementById('c'), G0 = cv.getContext('2d'), W = 1280, H = 720;
 // pixel-art look: the 3D scene is rendered at 1/PX resolution, colours posterised with a Bayer dither, then scaled up nearest-neighbour
 let GRADE = 2; try { const v = localStorage.getItem('tdp_grade8'); if (v !== null) GRADE = +v; } catch (_) { }   // default = 3. teal-orange (user's standard, 2026-12-10)   // colour grade on/off (see pixelate)
-const PX = 2; let g = G0;
+let PX = 2; let g = G0;
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FLR = 3.0; let HC = 2.8;                 // floor-to-floor 3.0 m, ceiling 2.8 m (rule 02 ง10); the test warehouse is 4.5 m
 // v11 (2026-12-14): two test sites. 'wh' = real-size test warehouse 18 x 12 m with a yard (rule 07 ช7, user card 2026-12-14), 'shop' = the v10 shophouse.
@@ -4137,8 +4143,30 @@ function boxDepth(b) { let d0 = 1e9, d1 = -1e9, l0 = 1e9, l1 = -1e9; for (const 
 const CUT_KINDS = { wall: 1, part: 1, sill: 1, window: 1, door: 1, facade: 1 };
 let SH = 0, SHY = 0, SHP = null, SHdx = 0, SHPI = 0, SHdy = 0;   // v14 shoulder view: blend 0..1, its yaw, the 3D point picked when aim started; v18: its pitch (+ = looking down) and the mouse's up/down
 const SHPI_MIN = -40 * Math.PI / 180, SHPI_MAX = 72 * Math.PI / 180;   // v18: look up to 40 deg, down to 72 deg (a crawler at your feet)
-const shAiming = () => OPT.cam === 'shoulder' && player && player.aim && SH > .9;
-const camTurned = () => OPT.cam === 'follow' || (OPT.cam === 'shoulder' && SH > .3);
+const shMode = () => OPT.cam === 'shoulder' || OPT.cam === 'cctv';   // v19: the CCTV test camera also goes over the shoulder when aiming
+const shAiming = () => shMode() && player && player.aim && SH > .9;
+const camTurned = () => OPT.cam === 'follow' || (shMode() && SH > .3);
+// v19 CCTV test camera (user card 2026-12-15 "ทำเป็นสวิตช์ทดลองก่อน", rule 04 ซ6 note): old-RE fixed cameras, one per area, hard cut when you cross into
+// another area (.35 m hysteresis so standing on a border does not flicker). eye = where the camera hangs, at = what it looks at. Outside any area = normal camera.
+const CCTV = { wh: [
+    { n: 'โกดังฝั่งตะวันตก', f: 0, x0: 0, x1: 9, y0: 0, y1: 8.3, eye: [9.6, .3, 4.1], at: [3.2, 5.6, .4] },
+    { n: 'โกดังฝั่งตะวันออก', f: 0, x0: 9, x1: 18, y0: 0, y1: 8.3, eye: [8.4, .3, 4.1], at: [14.6, 5.2, .4] },
+    { n: 'โกดังแถวหลัง', f: 0, x0: 0, x1: 11.1, y0: 8.3, y1: 12, eye: [.35, 7.6, 4.1], at: [7, 11, .3] },
+    { n: 'ห้องน้ำ', f: 0, x0: 11.3, x1: 13.3, y0: 9.5, y1: 12, eye: [11.45, 9.65, 2.85], at: [12.9, 11.7, .2] },
+    { n: 'ออฟฟิศ', f: 0, x0: 13.5, x1: 18, y0: 8.5, y1: 12, eye: [13.65, 8.65, 2.85], at: [16.8, 11.3, .3] },
+    { n: 'ซอยฝั่งตะวันตก', f: 0, x0: -4, x1: 0, y0: -.5, y1: 16, eye: [-3.6, -3.6, 3.6], at: [-1.8, 7, 0] },
+    { n: 'ลานหน้า', f: 0, x0: -4, x1: 22, y0: -4, y1: -.5, eye: [-3.7, -.2, 3.4], at: [8, -2.2, 0] },
+    { n: 'ซอยฝั่งตะวันออก', f: 0, x0: 18, x1: 22, y0: -.5, y1: 16, eye: [21.6, -3.6, 3.6], at: [19.8, 7, 0] },
+    { n: 'ลานหลัง', f: 0, x0: 0, x1: 18, y0: 12, y1: 16, eye: [21.7, 15.7, 3.6], at: [7, 13.6, 0] } ],
+  shop: [
+    { n: 'ชั้นล่าง', f: 0, x0: 0, x1: 4, y0: 0, y1: 7, eye: [3.75, .25, 2.6], at: [1.4, 5.2, .3] },
+    { n: 'ชั้นบน', f: 1, x0: 0, x1: 4, y0: 0, y1: 7, eye: [3.75, .25, 3.0 + 2.6], at: [1.4, 5.2, 3.3] } ] };
+let CC_CUR = null;
+function cctvCam(p) { const list = CCTV[MAP_ID] || [], f = showFloor(p), inZ = (z, m) => z.f === f && p.x > z.x0 - m && p.x < z.x1 + m && p.y > z.y0 - m && p.y < z.y1 + m;
+  if (!(CC_CUR && inZ(CC_CUR, .35))) CC_CUR = list.find(z => inZ(z, 0)) || null; const z = CC_CUR; if (!z) return null;
+  const dx = z.at[0] - z.eye[0], dy = z.at[1] - z.eye[1], dz = z.at[2] - z.eye[2], hd = Math.hypot(dx, dy);
+  return { x: z.at[0], y: z.at[1], z: z.at[2], yaw: Math.atan2(-dx, dy), pitch: Math.atan2(-dz, hd), dist: Math.hypot(hd, dz), z0: z }; }
+let CC_REF = null;   // camera yaw the WASD keys are read against; kept while a key stays held across a cut (RE style, 04 ฉ4)
 function camCut(b) { if (!camTurned() || !CUT_KINDS[b.kind] || b.z1 - b.z0 < 1 || !player) return false;
   if (SH > .5) return segBox(C.x, C.y, C.z, player.x, player.y, player.z + 1.2, b, .12);   // v17 real 3D: near the shoulder only a wall that really stands between the eye and the body is cut
   const [, d1] = boxDepth(b); return d1 < depthOf(player.x, player.y) - .3; }
@@ -4367,7 +4395,7 @@ const WEAP = { pistol: { name: 'ปืนพก 9mm', slot: 1, mag: 12, ammo: 12
 const SLOT = ['pistol', 'shotgun', 'rifle_ak', 'bat'];
 let ZOMBIES_ON = false; try { ZOMBIES_ON = localStorage.getItem('tdp_zombies') === '1'; } catch (_) { }
 let DAY = false, POWER = false;                         // default atmosphere = night, power out (rule 05 ง1)
-const OPT = { skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
+const OPT = { aimWalk: 1, pix: 2, dith: 1, lv: 10, crisp: 0, outl: 0, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('tdp_aimopt') || '{}')); } catch (_) { }
 if (!OPT.v16) { OPT.v16 = 1; OPT.zn = 3; OPT.shDist = 1.6; OPT.fs = 1; }   // older saved panels had no count: start every tester on the new small number
 let player, zombies, tracers, blood, decals, msgs, shake, flash, game, mouse = { x: W / 2, y: H / 2, l: 0, r: 0, px: W / 2, py: H / 2 }, keys = {}, pressed = {};
@@ -4490,7 +4518,7 @@ function aimTarget(sx, sy) {   // what the screen point touches: a zombie part, 
 function updateAim(dt) { const p = player, wp = WEAP[p.weapon];
   // the virtual cursor: real mouse + offset; offset melts away when not over an enemy (or slowdown off)
   if (!(p.aim && OPT.slow && AIM.hover)) { const k = 1 - Math.pow(.002, dt); AIM.ox -= AIM.ox * k; AIM.oy -= AIM.oy * k; }
-  const shoulder = OPT.cam === 'shoulder' && p.aim && SH >= .97;
+  const shoulder = shMode() && p.aim && SH >= .97;
   if (SHP && SH < .97) { const c = P(...SHP); AIM.sox = c[0] - mouse.x - AIM.ox; AIM.soy = c[1] - mouse.y - AIM.oy; } else if (SH >= .97) SHP = null;   // while the view swings, the cursor stays on the picked point
   if (shoulder && !SHP) { AIM.x = W / 2 + PAN[0]; AIM.y = H / 2 + YOFF + PAN[1]; AIM.ox = AIM.oy = AIM.sox = AIM.soy = 0; }   // v18 (user: stuck high in the left alley): the crosshair is the view centre; the mouse turns + tilts the camera. The old fixed offset from the aim start is gone
   else AIM.x = clamp(mouse.x + AIM.ox + (AIM.sox || 0), 4, W - 4), AIM.y = clamp(mouse.y + AIM.oy + (AIM.soy || 0), 4, H - 4);
@@ -4523,7 +4551,7 @@ function updateAim(dt) { const p = player, wp = WEAP[p.weapon];
   // aim height from what the small circle touches (07 ช4): pitch from the muzzle to that point picks one of 5 aim poses
   const tt = aimTarget(AIM.sx, AIM.sy); AIM.shot = tt; const m = [p.x, p.y, p.z + (p.stance === 'stand' ? 1.42 : p.stance === 'crouch' ? 1.0 : .35)], hd = Math.hypot(tt.pt[0] - p.x, tt.pt[1] - p.y), pitch = Math.atan2(tt.pt[2] - m[2], Math.max(.3, hd)) * 180 / Math.PI;
   let bi = 0, bd = 1e9; AIM_P.forEach((a, i) => { if (Math.abs(a - pitch) < bd) { bd = Math.abs(a - pitch); bi = i; } }); p.aimLvl = bi; p.aimPitch = pitch;
-  if (p.aim && !(OPT.cam === 'shoulder' && SH < .9)) p.face = Math.atan2(tt.pt[1] - p.y, tt.pt[0] - p.x); }
+  if (p.aim && !(shMode() && SH < .9)) p.face = Math.atan2(tt.pt[1] - p.y, tt.pt[0] - p.x); }
 function updatePlayer(dt) {
   const p = player; p.swayT += dt; p.recoil = Math.max(0, p.recoil - dt * 2.2); p.cd -= dt; p.lastMove += dt; p._sideMsg = Math.max(0, p._sideMsg - dt); p.footHurt = Math.max(0, p.footHurt - dt);
   // fear + heart (HUD ECG, wider sway)
@@ -4555,17 +4583,23 @@ function updatePlayer(dt) {
   if (keys.KeyE && p._clearWin) clearShards(dt); else p._clearWin = null;
   if (pressed.Space) spaceAct();
   const wasAim = p.aim; p.aim = mouse.r ? 1 : 0;
-  if (OPT.cam === 'shoulder') { if (p.aim && !wasAim && !p.dead) { const t = aimTarget(AIM.x, AIM.y), d = Math.atan2(t.pt[1] - p.y, t.pt[0] - p.x); if (SH < .05) { SHY = d - Math.PI / 2; p.face = d; SHP = t.pt.slice(); const T = t.pt;   // v18: also tilt so the picked point ends in the view centre (yaw from the shoulder pivot, 2 passes)
+  if (shMode()) { if (p.aim && !wasAim && !p.dead) { const t = aimTarget(AIM.x, AIM.y), d = Math.atan2(t.pt[1] - p.y, t.pt[0] - p.x); if (SH < .05) { SHY = d - Math.PI / 2; p.face = d; SHP = t.pt.slice(); const T = t.pt;   // v18: also tilt so the picked point ends in the view centre (yaw from the shoulder pivot, 2 passes)
         for (let i = 0; i < 2; i++) { const pv = shPivot(SHY); SHY = Math.atan2(T[1] - pv[1], T[0] - pv[0]) - Math.PI / 2; }
         const pv = shPivot(SHY); SHPI = clamp(Math.atan2(pv[2] - T[2], Math.max(.4, Math.hypot(T[0] - pv[0], T[1] - pv[1]))), SHPI_MIN, SHPI_MAX); } }   // v14: the view swings round behind the shoulder toward what you pointed at
     if (!p.aim) { AIM.sox = 0; AIM.soy = 0; SHP = null; } }
   if (p.aim && p.torchT > 0 && WEAP[p.weapon].gun) { p.torchT = 0; say('ดับคบไฟเพื่อจับปืนสองมือ', 1.6); }
   if (p.aim) { p.focus = Math.min(1, p.focus + dt * 1.25); p.moving = 0;
+    if (OPT.aimWalk && !p.onTop && p.stance !== 'prone') {   // v19 test toggle (user 2026-12-15 "ลองปรับให้เดินขณะเล็งได้"; rule 07 ข1 card pending): slow walk while aiming, facing stays on the aim, no running
+      let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      if (mx || my) { const Y = OPT.cam === 'fixed' ? 0 : OPT.cam === 'cctv' && SH < .5 ? (CC_REF ?? CAM.yaw) : CAM.yaw, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
+        move(p, wx / l * sp * dt, wy / l * sp * dt); p.walk += dt * sp * 4.2; p.lastMove = 0; p.aimMove = sp; } else p.aimMove = 0; } else p.aimMove = 0;
     if (p.stoneMode) { if (pressed.Fire) throwStone(); }
     else if (WEAP[p.weapon].melee) { if (pressed.Fire && p.cd <= 0) startAct('swing', .75); }
     else if (pressed.Fire || (mouse.l && WEAP[p.weapon].auto)) fire(); }
   else { p.focus = 0; if (pressed.Fire) say('ต้องเล็งก่อนโจมตี (คลิกขวาค้าง)', 1.6);
     let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    if (OPT.cam === 'cctv') { const held = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD; if (!held || CC_REF === null) CC_REF = CAM.yaw;   // v19 CCTV: W = up on screen; the old camera's directions stay while a key is held through a cut
+      if (mx || my) { const Y = CC_REF, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; } }
     if (OPT.cam === 'follow' && (mx || my)) { const Y = CAM.yaw, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; }   // v13 turning camera: W = forward on screen, A/D = screen left/right
     if (OPT.cam === 'follow' && !(mx || my)) { const w = unproj(mouse.x, mouse.y, p.z); p.face = Math.atan2(w[1] - p.y, w[0] - p.x); }   // standing still: look where the mouse points
     if (mx || my) { const l = Math.hypot(mx, my), run = (keys.ShiftLeft || keys.ShiftRight) && p.stance === 'stand' && !p.onTop, sp = (p.stance === 'prone' ? .35 : p.stance === 'crouch' ? .8 : run ? 3.0 : 1.4) * (p.footHurt > 0 ? .6 : 1);
@@ -4946,7 +4980,7 @@ function seeded(n) { let s = n * 9301 + 49297; return () => (s = (s * 9301 + 492
 const CRACKS = (() => { const r = seeded(7), out = []; for (let i = 0; i < 14; i++) { let x = r() * 4, y = r() * 7; const pts = [[x, y]]; for (let k = 0; k < 5; k++) { x += (r() - .5) * .8; y += (r() - .5) * .8; pts.push([x, y]); } out.push(pts); } return out; })();
 const WH_CRACKS = (() => { const r = seeded(11), out = []; for (let i = 0; i < 30; i++) { let x = r() * 18, y = r() * 12; const pts = [[x, y]]; for (let k = 0; k < 5; k++) { x += (r() - .5) * 1.1; y += (r() - .5) * 1.1; pts.push([clamp(x, 0, 18), clamp(y, 0, 12)]); } out.push(pts); } return out; })();
 const { THREE, GLTFLoader, clone: skClone } = window.CH3D_LIB;
-const RW = W / PX, RH = H / PX;
+let RW = W / PX, RH = H / PX;
 const glc = document.getElementById('gl');
 const RND = new THREE.WebGLRenderer({ canvas: glc, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 RND.setPixelRatio(1); RND.setSize(RW, RH, false); RND.shadowMap.enabled = true; RND.shadowMap.type = THREE.PCFSoftShadowMap; RND.autoClear = true;
@@ -5238,7 +5272,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v18 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v19 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5263,9 +5297,34 @@ function syncFX(dt) { const f = showFloor(player);
   const wh = MAP_ID === 'wh'; for (let i = 0; i < RAIN3.drops.length; i++) { const d = RAIN3.drops[i]; d.z -= d.v * dt; if (d.z < 0) { d.z = rnd(.6, 1.3); let k = 0; do { d.x = wh ? rnd(-4, 22) : rnd(-3.2, 7.4); d.y = wh ? rnd(-4, 16) : rnd(-5.5, 0); } while ((inBuilding(d.x, d.y) || (d.y > -.6 && d.y < (wh ? 12.4 : 7.4) && d.x > -.6 && d.x < (wh ? 18.6 : 4.6))) && k++ < 30); }
     const o = i * 6; RAIN3.pos[o] = d.x; RAIN3.pos[o + 1] = d.y; RAIN3.pos[o + 2] = d.z; RAIN3.pos[o + 3] = d.x; RAIN3.pos[o + 4] = d.y; RAIN3.pos[o + 5] = d.z + .25; }
   RAIN3.geo.attributes.position.needsUpdate = true; RAIN3.mesh.visible = f === 0;
-  if (!FX.drip) { FX.drip = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .08), new THREE.MeshBasicMaterial({ color: 0xb4c8d7 })); FX.ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 24), new THREE.MeshBasicMaterial({ color: 0xb4c8d7, transparent: true, depthWrite: false })); FX.g.add(FX.drip, FX.ring); }
-  { const T = (game.t % 1.6) / 1.6, x = wh ? 6 : 2.4, y = wh ? 6.5 : 4.6; FX.drip.visible = T < .55 && f === 0; FX.drip.position.set(x, y, HC * (1 - T / .55)); FX.ring.visible = T >= .55 && f === 0; const k = (T - .55) / .45; FX.ring.position.set(x, y, .01); FX.ring.scale.setScalar(Math.max(.01, k * .35)); FX.ring.material.opacity = .5 * (1 - k); }
+  syncWater(dt, f, wh);
 }
+// v19 water (user 2026-12-15, rule 01 ข11): the drip / rain-splash sheets were drawn for a flat side view, so standing them up in 3D
+// put half of each splash under the floor. Adapted instead: the sheets are only the look guide (colours #081226 wet, #2a7fc4 / #cef4ff
+// ripple, white droplets, falling streak, crown of droplets) rebuilt as real 3D pieces: flat puddles + flat ripple rings on the floor,
+// droplets that jump and fall with gravity, a drip that accelerates down from the leak. Right from every camera (top, CCTV, 3PS).
+const WATER = { rings: [], drops: [], t: 0, dripT: 0, key: '' };
+const MAT_PUD = new THREE.MeshLambertMaterial({ color: 0x0c1420, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+const GEO_RING = new THREE.RingGeometry(.84, 1, 28), GEO_WDROP = new THREE.BoxGeometry(.022, .022, .03), MAT_WDROP = new THREE.MeshBasicMaterial({ color: 0xcef4ff });
+const GEO_STREAK = new THREE.BoxGeometry(.018, .018, .11);
+function waterPuddles(wh) { return wh ? [[6, 6.5, .34, 1], [3, -2.2, .7], [8.5, -1.5, .55], [13, -2.8, .8], [16.5, -1.2, .5], [-2, 4, .6], [20, 7, .65]] : [[2.4, 4.6, .3, 1], [.6, -1.6, .55], [2.8, -2.6, .7], [5.8, -1.2, .5]]; }
+function waterSplash(x, y, r, n, big) { const g = WATER.rings.find(q => q.t >= q.life); if (g) { g.x = x; g.y = y; g.t = 0; g.life = big ? .75 : .55; g.r = r; }
+  for (let i = 0; i < n; i++) { const d = WATER.drops.find(q => q.t >= q.life); if (!d) break; const a = rnd(0, Math.PI * 2), v = rnd(.25, big ? .8 : .5); d.x = x; d.y = y; d.z = .01; d.vx = Math.cos(a) * v; d.vy = Math.sin(a) * v; d.vz = rnd(big ? 1.1 : .7, big ? 1.8 : 1.2); d.t = 0; d.life = .5; } }
+function syncWater(dt, f, wh) { const W = WATER, key = MAP_ID + ':' + LVL.ver;
+  if (!W.g) { W.g = new THREE.Group(); FX.g.add(W.g);
+    for (let i = 0; i < 28; i++) { const m = new THREE.Mesh(GEO_RING, new THREE.MeshBasicMaterial({ color: i % 3 ? 0x2a7fc4 : 0xcef4ff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.visible = false; W.g.add(m); W.rings.push({ m, t: 1, life: 0 }); }
+    for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(GEO_WDROP, MAT_WDROP); m.visible = false; W.g.add(m); W.drops.push({ m, t: 1, life: 0 }); }
+    W.streak = new THREE.Mesh(GEO_STREAK, MAT_WDROP); W.g.add(W.streak); }
+  if (W.key !== key) { W.key = key; if (W.pud) for (const m of W.pud) W.g.remove(m); W.list = waterPuddles(wh); W.pud = W.list.map(([x, y, r]) => { const m = new THREE.Mesh(GEO_DISC, MAT_PUD); m.position.set(x, y, .006); m.scale.set(r, r * .72, 1); m.rotation.z = (x * 7 + y * 3) % 3; W.g.add(m); return m; }); }
+  W.g.visible = f === 0; if (f !== 0) return;
+  // rain: random ripples inside the yard puddles (outside only; the leak puddle gets only its own drip)
+  W.t += dt; const yard = W.list.filter(q => !q[3]); while (W.t > .07) { W.t -= .07; const q = yard[Math.floor(Math.random() * yard.length)], a = rnd(0, 6.28), rr = Math.sqrt(Math.random()) * q[2] * .8; waterSplash(q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr * .72, rnd(.06, .14), Math.random() < .35 ? 2 : 0, 0); }
+  // roof leak: drip accelerates from the ceiling (g ~ 9.8), crown + ring on impact
+  const lk = W.list.find(q => q[3]), fall = Math.sqrt(2 * HC / 9.8); W.dripT += dt; const T = W.dripT % 1.6;
+  if (T < fall) { W.streak.visible = true; W.streak.position.set(lk[0], lk[1], Math.max(.05, HC - 4.9 * T * T)); } else W.streak.visible = false;
+  if (W.lastT !== undefined && W.lastT < fall && T >= fall) { waterSplash(lk[0], lk[1], .3, 5, 1); waterSplash(lk[0], lk[1], .16, 0, 0); } W.lastT = T;
+  for (const g of W.rings) { g.t += dt; const on = g.t < g.life; g.m.visible = on; if (!on) continue; const k = g.t / g.life; g.m.position.set(g.x, g.y, .008); g.m.scale.set(.02 + g.r * k, (.02 + g.r * k) * .72, 1); g.m.material.opacity = .75 * (1 - k); }
+  for (const d of W.drops) { d.t += dt; let on = d.t < d.life; if (on) { d.vz -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.z < 0) { on = false; d.t = d.life; } } d.m.visible = on; if (on) d.m.position.set(d.x, d.y, d.z); } }
 const GLINT_TEX = canvasTex(16, 16, (g) => { g.fillStyle = '#fff'; g.fillRect(7, 1, 2, 14); g.fillRect(1, 7, 14, 2); g.fillRect(6, 6, 4, 4); });
 GLINT_TEX.minFilter = THREE.NearestFilter;
 const PK_COL = { ammo: '#c9a24a', bandage: '#e8e2d2', battery: '#6fb0d8', stone: '#8d8a80', torch: '#b5652e' };
@@ -5281,15 +5340,20 @@ VIS.update = (eye) => { const N = VIS.N, rt = VIS.rt, cc = RND.getClearColor(new
 const LUT_TEX = new THREE.DataTexture(new Uint8Array(1000 * 4), 1000, 1, THREE.RGBAFormat); LUT_TEX.magFilter = LUT_TEX.minFilter = THREE.NearestFilter;
 let LUT_G = -1; function syncLUT() { if (LUT_G === GRADE) return; LUT_G = GRADE; const l = GRADES[GRADE].lut, d = LUT_TEX.image.data; for (let i = 0; i < 1000; i++) { d[i * 4] = l[i * 3]; d[i * 4 + 1] = l[i * 3 + 1]; d[i * 4 + 2] = l[i * 3 + 2]; d[i * 4 + 3] = 255; } LUT_TEX.needsUpdate = true; }
 const POST = new THREE.ShaderMaterial({ uniforms: { tC: { value: RT.texture }, tD: { value: RT.depthTexture }, tLUT: { value: LUT_TEX }, tVis: { value: VIS.rt.texture }, fVP: { value: VIS.vp }, invPV: { value: new THREE.Matrix4() }, eye: { value: V3(0, 0, 0) },
-    pl: { value: V3(0, 0, 0) }, face: { value: 0 }, cone: { value: new THREE.Vector4(8, 3, .6, 0) }, lamps: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -99)) }, nl: { value: 0 }, dayK: { value: 0 }, torchR: { value: 0 }, fogOn: { value: 1 }, res: { value: new THREE.Vector2(RW, RH) }, showAll: { value: 0 }, dbg: { value: 0 } },
+    pl: { value: V3(0, 0, 0) }, face: { value: 0 }, cone: { value: new THREE.Vector4(8, 3, .6, 0) }, lamps: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -99)) }, nl: { value: 0 }, dayK: { value: 0 }, torchR: { value: 0 }, fogOn: { value: 1 }, res: { value: new THREE.Vector2(RW, RH) }, showAll: { value: 0 }, dbg: { value: 0 }, dith: { value: 1 }, lv: { value: 10 }, outl: { value: 0 }, nf: { value: new THREE.Vector2(.3, 120) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tC, tD, tLUT; uniform sampler2D tVis; uniform mat4 fVP[6]; uniform mat4 invPV; uniform vec3 eye, pl; uniform float face, dayK, torchR, fogOn, showAll, dbg; uniform vec4 cone; uniform vec3 lamps[10]; uniform int nl; uniform vec2 res;
+  fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tC, tD, tLUT; uniform sampler2D tVis; uniform mat4 fVP[6]; uniform mat4 invPV; uniform vec3 eye, pl; uniform float face, dayK, torchR, fogOn, showAll, dbg; uniform vec4 cone; uniform vec3 lamps[10]; uniform int nl; uniform vec2 res; uniform float dith, lv, outl; uniform vec2 nf;
   float bay(vec2 p){ int x = int(mod(p.x,4.)), y = int(mod(p.y,4.)); int i = y*4+x; float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.; for(int k=0;k<16;k++){ if(k==i) return b[k]/16.-.47; } return 0.; }
   vec3 toS(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1./2.4))-.055, step(.0031308, c)); }
   float occD(vec3 d){ vec3 a = abs(d); int f = a.x >= a.y && a.x >= a.z ? (d.x > 0. ? 0 : 1) : a.y >= a.z ? (d.y > 0. ? 2 : 3) : (d.z > 0. ? 4 : 5); vec4 c = vec4(0.);
     for (int k = 0; k < 6; k++) { if (k == f) c = fVP[k] * vec4(eye + d, 1.); } vec2 uv = clamp(c.xy / c.w * .5 + .5, .002, .998); vec2 cell = vec2(mod(float(f), 3.), floor(float(f) / 3.));
     vec4 t = texture2D(tVis, (cell + uv) / vec2(3., 2.)); return (t.r + t.g/255.)*48.; }
   float sm(float t){ return t*t*(3.-2.*t); }
+  vec3 lutI(vec3 i){ float idx = i.r*100. + i.g*10. + i.b; return texture2D(tLUT, vec2((idx+.5)/1000., .5)).rgb; }
+  vec3 lutT(vec3 c){ vec3 u = clamp(c, 0., 1.)*9., a = floor(u), f = u - a, b = min(a + 1., 9.);   // v19: smooth grade for colour counts other than 10
+    return mix(mix(mix(lutI(a), lutI(vec3(b.r,a.g,a.b)), f.r), mix(lutI(vec3(a.r,b.g,a.b)), lutI(vec3(b.r,b.g,a.b)), f.r), f.g),
+               mix(mix(lutI(vec3(a.r,a.g,b.b)), lutI(vec3(b.r,a.g,b.b)), f.r), mix(lutI(vec3(a.r,b.g,b.b)), lutI(b), f.r), f.g), f.b); }
+  float lin(float d){ float n = nf.x, f = nf.y; return 2.*n*f/(f + n - (d*2.-1.)*(f - n)); }
   float angD(float a, float b){ return abs(mod(a-b+9.42477796, 6.28318531)-3.14159265); }
   float seeR(float a){ float da = angD(a, face), side = cone.y, back = cone.y*.8, front = cone.x; float k = sm(clamp((da-cone.z)/.55,0.,1.)); float s = mix(front, side, k);
     return da > 1.5707963 ? mix(side, back, sm(clamp((da-1.5707963)/1.5707963,0.,1.))) : s; }
@@ -5305,11 +5369,17 @@ const POST = new THREE.ShaderMaterial({ uniforms: { tC: { value: RT.texture }, t
       float lamp = 0.; for (int i = 0; i < 10; i++) { if (i >= nl) break; lamp = max(lamp, clamp((3.8 - length(wp.xy - lamps[i].xy))/2.4, 0., 1.)*.85); }
       l = max(max(l, lamp), dayK); if (torchR > 0.) l = max(l, clamp((torchR - dd)/2.4, 0., 1.)*.85);
       lit = vis * max(.26, l); } }
-    vec3 s = toS(c) * 255.; float th = bay(gl_FragCoord.xy) * 28.333 * .55; vec3 q = clamp(floor((s + th)/28.333 + .5), 0., 9.);
-    float idx = q.r*100. + q.g*10. + q.b; vec3 g = texture2D(tLUT, vec2((idx+.5)/1000., .5)).rgb;
+    vec3 s = toS(c) * 255.; vec3 g;
+    if (abs(lv - 10.) < .5) { float th = dith > .5 ? bay(gl_FragCoord.xy) * 28.333 * .55 : 0.; vec3 q = clamp(floor((s + th)/28.333 + .5), 0., 9.); g = lutI(q); }   // the original look (10 levels)
+    else { float st = 255./(lv - 1.), th = dith > .5 ? bay(gl_FragCoord.xy) * st * .55 : 0.; vec3 q = clamp(floor((s + th)/st + .5), 0., lv - 1.) * st / 255.; g = lutT(q); }   // v19 colour-count slider
     vec3 blk = texture2D(tLUT, vec2(.5/1000., .5)).rgb;
-    gl_FragColor = vec4(mix(blk, g, mix(.035, 1., lit)), 1.);
+    vec3 outc = mix(blk, g, mix(.035, 1., lit));
+    if (outl > .5) { vec2 px = 1./res; float c0 = lin(dep), nmin = min(min(lin(texture2D(tD, vUv + vec2(px.x, 0.)).r), lin(texture2D(tD, vUv - vec2(px.x, 0.)).r)), min(lin(texture2D(tD, vUv + vec2(0., px.y)).r), lin(texture2D(tD, vUv - vec2(0., px.y)).r)));
+      if (nmin < c0 * .9 - .12) outc = mix(outc, blk * .5, .8); }   // v19 crisp mode: a dark 1-pixel line just outside anything that stands in front of what is behind it
+    gl_FragColor = vec4(outc, 1.);
     if (dbg > .5) gl_FragColor = vec4(visOut, dep >= .99999 ? 1. : 0., 0., 1.); }` });
+function setPix(o) { const n = clamp(Math.round(o.pix || 2), 1, 6); if (n !== PX || RW !== Math.round(W / n)) { PX = n; RW = Math.round(W / n); RH = Math.round(H / n); RND.setSize(RW, RH, false); RT.setSize(RW, RH); POST.uniforms.res.value.set(RW, RH); }
+  POST.uniforms.dith.value = o.crisp ? 0 : (o.dith === undefined ? 1 : o.dith); POST.uniforms.lv.value = clamp(o.lv || 10, 4, 32); POST.uniforms.outl.value = o.crisp || o.outl ? 1 : 0; }   // v19 pixel controls (01 ข9 user card 2026-12-15)
 const POSTQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST), POSTS = new THREE.Scene(), POSTC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); POSTS.add(POSTQ);
 // ---------------------------------------------------------------- per-frame sync + render
 let builtFor = null, builtMap = '', builtPROPS = null;
@@ -5338,7 +5408,7 @@ function syncWorld() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh';
   for (const fl of [0, 1]) for (const pr of PROPS[fl]) { if (!pr._g) continue; const al = fl === f && propCovers(pr, p) ? .42 : 1; if (pr._al !== al) { pr._al = al; setAlpha(pr._g, al); } }
   // characters
   if (M3.ready) { M3.dt = running ? __dt : 0;
-    poseChar(p, 'p'); p._m.root.visible = true; if (SH > .3) setAlphaChar(p._m, 1 - .5 * SH); else setAlphaChar(p._m, 1);
+    poseChar(p, 'p'); p._m.root.visible = true; setAlphaChar(p._m, 1);   // v19 (user 2026-12-15, rule 04 ซ7): never faded in the over-the-shoulder view (was .5)
     for (const z of zombies) { const m = poseChar(z, 'z'); const zf = showFloor(z); m.root.visible = (zf === f || (f === 0 && z.lay === 2)) && (los(f, p, z) || Math.hypot(z.x - p.x, z.y - p.y) < 1.2 || z.state === 'dead'); }
     if (M3.frame % 60 === 0 || M3.all.length > zombies.length + 1) M3.gc(); }
 }
@@ -5379,7 +5449,7 @@ function render(dt) { __dt = dt; M3.frame++; const p = player, f = showFloor(p);
   RND.setRenderTarget(RT); RND.render(SC, CAM3); RND.setRenderTarget(null);
   const U = POST.uniforms, cn = coneOf(); U.invPV.value.copy(CAM3.matrixWorld).multiply(CAM3.projectionMatrixInverse); U.eye.value.copy(eye); U.pl.value.set(p.x, p.y, p.z); U.face.value = p.face; U.cone.value.set(cn.r2, cn.n2, cn.ha, 0);
   const lampsOn = POWER && MAP_ID === 'wh' && f === 0 ? LAMPS_WH : []; U.nl.value = lampsOn.length; lampsOn.forEach(([x, y], i) => U.lamps.value[i].set(x, y, 0)); U.dayK.value = DAY ? .6 : 0; U.torchR.value = p.torchT > 0 ? 4.8 : 0; U.fogOn.value = window.__FOG === 0 ? 0 : 1; U.showAll.value = lightning.t > 0 ? .6 : 0;
-  RND.render(POSTS, POSTC);
+  U.nf.value.set(CAM3.near, CAM3.far); RND.render(POSTS, POSTC);
   g = G0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); hud(f); if (typeof drawChkMarks === 'function') drawChkMarks(); }
 window.__R3 = { SC, CAM3, RND, LV: LVL, LI, VIS, OCC_MAT, buildLevel, get M3() { return M3; }, THREE };
 loadChars().catch(err => { console.error(err); chStatus('โหลดตัวละครไม่ได้: ' + (err && err.message || err), 1); });
@@ -5402,21 +5472,24 @@ function fxSpawn(id, x, y, z, o = {}) { if (!FX3.meta || !FX3.meta[id]) return n
   // so the next shot re-uploaded the sheet and recompiled the shader = a hitch on every shot after a pause.
   FX3.free = FX3.free || {}; const fr = FX3.free[id] = FX3.free[id] || []; let s, t;
   if (fr.length) ({ s, t } = fr.pop()); else { t = base.clone(); t.version = base.version; t.repeat.set(1 / m.cols, 1 / m.rows); s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, alphaTest: .02 })); s.renderOrder = 5; }
-  const k = (o.scale || 1) * m.mpp; s.scale.set(m.w * k, m.h * k, 1); s.position.set(x, y, z);
+  // v19 (rule 01 ข11): a camera-facing sprite is a vertical card; whatever the sheet draws below its anchor line went under the floor.
+  // Lift the card just enough that its lowest drawn row stays on/above the floor (z = height above this floor level).
+  const k = (o.scale || 1) * m.mpp, below = (m.h - m.oy) * k, fz = z - Math.floor((z + .05) / FLR) * FLR; if (fz < below) z += below - fz + .01;
+  s.scale.set(m.w * k, m.h * k, 1); s.position.set(x, y, z);
   s.center.set(m.ox / m.w, 1 - (m.oy - (o.at === 'muzzle' ? m.hy : 0)) / m.h);
-  if (o.dir) { const a = P(x, y, z), b = P(x + o.dir[0] * .3, y + o.dir[1] * .3, z + (o.dir[2] || 0) * .3); if (b[0] < a[0]) { s.scale.x *= -1; } }
+  if (o.dir) { const a = P(x, y, z), b = P(x + o.dir[0] * .3, y + o.dir[1] * .3, z + (o.dir[2] || 0) * .3); if (b[0] < a[0]) { s.scale.x *= -1; }
+    // v19 (rule 01 ข11): the side-view flash only reads right when the shot crosses the screen. Shot going into the screen (3PS aim):
+    // the sheet's long sideways plume would point the wrong way, so it is squeezed to the flash core (narrow, short) at the barrel.
+    const sl = Math.hypot(b[0] - a[0], b[1] - a[1]), ref = .3 * FOC / Math.max(.5, Math.hypot(x - C.x, y - C.y, z - C.z)); if (o.at === 'muzzle' && sl < ref * .45) s.scale.multiplyScalar(.55), s.scale.x *= .6; }
   SC.add(s); const e = { id, s, t: 0, m, loop: o.loop || false, life: o.life || 1e9, tex: t }; fxFrame(e); (o.amb ? FX3.amb : FX3.live).push(e); return e; }
 function fxFrame(e) { const m = e.m; let f = Math.floor(e.t * m.fps); if (e.loop) f %= m.n; else f = Math.min(m.n - 1, f); const c = f % m.cols, r = Math.floor(f / m.cols);
   e.tex.offset.set(c / m.cols, 1 - (r + 1) / m.rows); }
 function fxKill(e) { SC.remove(e.s); FX3.free[e.id].push({ s: e.s, t: e.tex }); }
 function syncFX3(dt) { if (!FX3.meta) return;
   for (const e of FX3.live) { e.t += dt; fxFrame(e); } FX3.live = FX3.live.filter(e => { const done = (!e.loop && e.t * e.m.fps >= e.m.n) || e.t > e.life; if (done) fxKill(e); return !done; });
-  // ambient loops: roof leak drip + puddle splashes in the yard (rain), rebuilt with the level
-  const key = MAP_ID + ':' + LVL.ver; if (FX3.ambKey !== key) { FX3.ambKey = key; for (const e of FX3.amb) fxKill(e); FX3.amb = [];
-    if (MAP_ID === 'wh') { fxSpawn('drip', 6, 6.5, 0, { loop: 1, amb: 1 }); for (const [x, y] of [[3, -2.2], [8.5, -1.5], [13, -2.8], [16.5, -1.2], [-2, 4], [20, 7]]) fxSpawn('rain-splash', x, y, 0, { loop: 1, amb: 1, scale: .8 }); }
-    else { fxSpawn('drip', 2.4, 4.6, 0, { loop: 1, amb: 1 }); for (const [x, y] of [[.6, -1.6], [2.8, -2.6], [5.8, -1.2]]) fxSpawn('rain-splash', x, y, 0, { loop: 1, amb: 1, scale: .8 }); }
-    for (const e of FX3.amb) e.t = Math.random() * 3; }
-  const f = showFloor(player); for (const e of FX3.amb) { e.t += dt; fxFrame(e); e.s.visible = f === 0 && (e.id !== 'rain-splash' || !DAY || true); } }
+  // v19 (rule 01 ข11): drip + rain-splash sheets are no longer stood up as sprites (half of the splash sat under the floor);
+  // the water is rebuilt in 3D from their look (r3.js syncWater). Any old ambient sprites are cleared.
+  for (const e of FX3.amb) fxKill(e); FX3.amb = []; }
 loadFX3(); window.__FX3 = FX3;
 
 // ======================================================================
@@ -5529,8 +5602,9 @@ function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(fr
   const p = player, ak = p.aim ? p.focus : 0, k = 1 - Math.pow(.004, dt), inB = MAP_ID === 'shop' && OPT.cam !== 'follow' && p.x > 0 && p.x < 4 && p.y > 0;
   const ex = inB ? 2 : p.x;   // inside the narrow shophouse the eye stays near the middle so both side walls splay like the ref
   CAM.dist = OPT.camDist || 11.5;
-  SH += ((OPT.cam === 'shoulder' && p.aim && !p.dead ? 1 : 0) - SH) * (1 - Math.pow(.0004, dt)); if (SH < .002) SH = 0; if (SH > .998) SH = 1;   // v14: ~.25 s swing in/out
-  if (OPT.cam === 'shoulder' && p.aim && SH > .9 && running) {   // cursor in the left/right edge band (or the real mouse at the window edge) turns the view
+  const cc = OPT.cam === 'cctv' ? cctvCam(p) : null;   // v19
+  SH += ((shMode() && p.aim && !p.dead ? 1 : 0) - SH) * (1 - Math.pow(.0004, dt)); if (SH < .002) SH = 0; if (SH > .998) SH = 1;   // v14: ~.25 s swing in/out
+  if (shMode() && p.aim && SH > .9 && running) {   // cursor in the left/right edge band (or the real mouse at the window edge) turns the view
     SHY -= SHdx * .0032; SHPI = clamp(SHPI + SHdy * .0032, SHPI_MIN, SHPI_MAX); const e = mouse.x < 6 ? 1 : mouse.x > W - 6 ? -1 : 0; SHY += e * .9 * dt;
     const ev = mouse.y < 6 ? -1 : mouse.y > H - 6 ? 1 : 0; SHPI = clamp(SHPI + ev * .7 * dt, SHPI_MIN, SHPI_MAX); }   // v18: up/down tilts the camera (and the gun) too
   SHdx = 0; SHdy = 0;
@@ -5538,21 +5612,25 @@ function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(fr
     // Mouse straight above the character = keep the view; mouse to the right = the view keeps turning right until you bring it back (like turning your head).
     const pa = P(p.x, p.y, p.z + 1), rel = Math.atan2(-(AIM.y - pa[1]), AIM.x - pa[0]) - Math.PI / 2, rr = ((rel % 6.2832) + 9.4248) % 6.2832 - 3.1416, dead = .14;
     const ex2 = Math.sign(rr) * Math.max(0, Math.abs(rr) - dead); if (running && !p.dead) CAM.yaw += ex2 * (p.aim ? .7 : 2.4) * dt; }
-  else if (OPT.cam === 'shoulder' && SH > 0) { const ty = p.aim ? SHY : 0, dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (p.aim && SH > .9 ? 1 : 1 - Math.pow(.0004, dt)); }
+  else if (shMode() && SH > 0) { const ty = p.aim ? SHY : cc ? cc.yaw : 0, dy = ((ty - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (p.aim && SH > .9 ? 1 : 1 - Math.pow(.0004, dt)); }
+  else if (cc) CAM.yaw = cc.yaw;   // v19 CCTV: hard cut, no swing
   else { const dy = ((0 - CAM.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416; CAM.yaw += dy * (1 - Math.pow(.001, dt)); if (Math.abs(CAM.yaw) < .002) CAM.yaw = 0; }
   if (SH > 0) {   // v14 over-the-shoulder: eye ~4.2 m behind, look point at the right shoulder, low pitch (test toggle only, 04 ซ6 note)
     const rx = Math.cos(CAM.yaw), ry = Math.sin(CAM.yaw), sh = p.stance === 'prone' ? .5 : p.stance === 'crouch' ? 1.05 : 1.55, m = (a, b) => a + (b - a) * SH, tp = p.aim ? SHPI : 4 * Math.PI / 180;
     const so = .32 + .06 * (OPT.shDist || 1.6);   // look point just right of the shoulder: character on the left third, crosshair in the middle (RE4-6/9)
-    CAM.x = m(CAM.x + (ex - CAM.x) * k, p.x + rx * so); CAM.y = m(CAM.y + (p.y - CAM.y) * k, p.y + ry * so); CAM.z = m(CAM.z + (p.z + .9 - CAM.z) * k, p.z + sh);
+    const bx = cc ? cc.x : CAM.x + (ex - CAM.x) * k, by = cc ? cc.y : CAM.y + (p.y - CAM.y) * k, bz = cc ? cc.z : CAM.z + (p.z + .9 - CAM.z) * k;   // base = the CCTV view or the normal follow view
+    CAM.x = m(bx, p.x + rx * so); CAM.y = m(by, p.y + ry * so); CAM.z = m(bz, p.z + sh); if (cc) CAM.dist = cc.dist;
     let sd = OPT.shDist || 1.6; const sp0 = Math.sin(tp), zc = showFloor(p) * FLR + HC - .2, zf = p.z + .25, pz = p.z + sh;   // v18: the eye stays under the ceiling when looking down and above the floor when looking up
     if (sp0 > .01 && pz + sd * sp0 > zc) sd = Math.max(.5, (zc - pz) / sp0); if (sp0 < -.01 && pz + sd * sp0 < zf) sd = Math.max(.5, (zf - pz) / sp0);
-    CAM.dist = m(CAM.dist, sd); CAM.pitch = m(CAM.pitch + ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k, tp); }   // v18: pitch follows the aim up/down (user 2026-12-15); was a fixed 4 deg   // v16: ~1.6 m behind (was 4.2). v17: pitch 4 deg (was 9) so the real ceiling shows (user 2026-12-14)
+    CAM.dist = m(CAM.dist, sd); CAM.pitch = m(cc ? cc.pitch : CAM.pitch + ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k, tp); }   // v18: pitch follows the aim up/down (user 2026-12-15); was a fixed 4 deg   // v16: ~1.6 m behind (was 4.2). v17: pitch 4 deg (was 9) so the real ceiling shows (user 2026-12-14)
+  else if (cc) { CAM.x = cc.x; CAM.y = cc.y; CAM.z = cc.z; CAM.pitch = cc.pitch; CAM.dist = cc.dist; }
   else { CAM.x += (ex - CAM.x) * k; CAM.y += (p.y - CAM.y) * k; CAM.z += (p.z + .9 - CAM.z) * k; CAM.pitch += ((PITCH + 6 * ak) * Math.PI / 180 - CAM.pitch) * k; }
   const snap = SH > 0 ? (v => v) : (v => Math.round(v * 40) / 40); const keep = [CAM.x, CAM.y, CAM.z]; CAM.x = snap(CAM.x); CAM.y = snap(CAM.y); CAM.z = snap(CAM.z); setCam(); CAM.x = keep[0]; CAM.y = keep[1]; CAM.z = keep[2];   // eye snapped to a 2.5 cm grid: less shimmer
   // aiming leans the view toward the aim (screen pan, the eye itself does not move so walls keep their sides)
   const pa = P(p.x, p.y, p.z + 1), pb = P(p.x + Math.cos(p.face) * 2.2 * ak, p.y + Math.sin(p.face) * 2.2 * ak, p.z + 1);
   const tpx = W / 2 - (pa[0] - PAN[0]) - (pb[0] - pa[0]), tpy = H / 2 + YOFF - (pa[1] - PAN[1]) - (pb[1] - pa[1]);
-  PAN[0] += (tpx * (1 - SH) - PAN[0]) * k; PAN[1] += (tpy * (1 - SH) - PAN[1]) * k; if (SH > .9) { PAN[0] *= .5; PAN[1] *= .5; } PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
+  if (cc && SH < .01) { PAN[0] = 0; PAN[1] = 0; }   // v19 CCTV: the frame never pans
+  else { PAN[0] += (tpx * (1 - SH) * (cc ? 0 : 1) - PAN[0]) * k; PAN[1] += (tpy * (1 - SH) * (cc ? 0 : 1) - PAN[1]) * k; } if (SH > .9) { PAN[0] *= .5; PAN[1] *= .5; } PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
   cv.style.cursor = running ? 'none' : 'crosshair';
   render(dt); requestAnimationFrame(frame); }
 // ---------- UI ----------
@@ -5566,6 +5644,11 @@ $('skS').value = OPT.skill; $('skV').textContent = OPT.skill; $('skS').oninput =
 for (const k of ['slow', 'magnet', 'lock', 'shotDbg']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
 $('camS').value = OPT.cam; $('camS').onchange = () => { OPT.cam = $('camS').value; saveOpt(); };
 for (const [id, k, unit] of [['sdS', 'shDist'], ['znS', 'zn']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
+// v19 pixel look controls (01 ข9) + walk while aiming toggle
+function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; $('o_aimWalk').checked = !!OPT.aimWalk; if (typeof setPix === 'function') setPix(OPT); }
+$('pxS').oninput = () => { OPT.pix = +$('pxS').value; saveOpt(); syncPixUI(); }; $('lvS').oninput = () => { OPT.lv = +$('lvS').value; saveOpt(); syncPixUI(); };
+for (const k of ['dith', 'crisp', 'outl', 'aimWalk']) $('o_' + k).onchange = () => { OPT[k] = $('o_' + k).checked ? 1 : 0; saveOpt(); syncPixUI(); };
+syncPixUI();
 $('o_fs').checked = !!OPT.fs; $('o_fs').onchange = () => { OPT.fs = $('o_fs').checked ? 1 : 0; saveOpt(); if (!OPT.fs) unlockAll(); };
 // v16 forced fullscreen + pointer lock (user: the mouse kept leaving the window, so turning failed). Only a click may ask for them (artifact frame rules).
 const locked = () => document.pointerLockElement === cv;
