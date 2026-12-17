@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v23c</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v24</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -27,7 +27,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v23c โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v24 โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -43,7 +43,8 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <label><input type="checkbox" id="o_dith"> ลายจุด (dither)</label>
 <label><input type="checkbox" id="o_crisp"> โหมดพิกเซลคม (ไม่มีลายจุด + เส้นขอบ)</label>
 <label><input type="checkbox" id="o_outl"> เส้นขอบรอบตัวละคร/วัตถุ</label>
-<label>ผิวอาคาร (ทดลอง v23) <select id="surfS" class="sel"><option value="0">เดิม v22</option><option value="1">A แก้ด้วย 3D</option><option value="2">B ภาพวาดพิกเซล</option></select></label>
+<label style="color:#ffd166"><input type="checkbox" id="o_chOut"> <b>ทดลอง v24: เส้นขอบตัวละครคมและเข้ม</b></label> <label>หนา <input type="range" id="chWS" min="1" max="2" step="1"> <span id="chWV"></span> px</label> <label>เข้ม <input type="range" id="chKS" min="0.5" max="1" step="0.05"> <span id="chKV"></span></label>
+<label>ผิวอาคาร (ค่าหลัก v24 = B) <select id="surfS" class="sel"><option value="0">เดิม v22</option><option value="1">A แก้ด้วย 3D</option><option value="2">B ภาพวาดพิกเซล</option></select></label>
 </div><div>
 <label>สกิลยิง <input type="range" id="skS" min="0" max="100" step="5" style="width:150px;height:auto"> <b id="skV"></b></label>
 <label><input type="checkbox" id="o_slow"> เล็งช้าลงเมื่อเมาส์อยู่บนซอมบี้</label>
@@ -73,10 +74,11 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <p><button id="chkB" class="sm" style="background:#2f5d46">ตรวจบัคฉากอัตโนมัติ (ทั้งแผนที่)</button> <span class="keys">F9 = ตรวจตรงจุดที่ยืน</span></p>
 </div></div>
 <div style="margin-top:10px;padding:8px 12px;border:1px solid #6a5a2a;border-radius:8px;background:rgba(80,64,20,.18)">
-<p style="margin:0 0 4px"><b>ทดลองแบบ Zomboid (v22)</b> · ปิดทั้งหมดเป็นค่าเริ่มต้น เปิดทีละอย่างหรือกดเปิดทั้งหมด <button id="zbAll" class="sm" style="background:#6a5a2a">เปิดทั้งหมด (ยกเว้นกล้องไอโซ)</button> <button id="zbNone" class="sm">ปิดทั้งหมด</button> <button id="zbFix" class="sm">ซ่อมอาวุธ</button></p>
+<p style="margin:0 0 4px"><b>แบบ Zomboid (ค่าหลัก v24)</b> · เปิดทั้งหมดเป็นค่าเริ่มต้นแล้ว (ผู้ใช้รับรอง 2026-12-17 ยกเว้นล็อคเป้า) ปิดทีละอย่างได้ <button id="zbAll" class="sm" style="background:#6a5a2a">เปิดทั้งหมด</button> <button id="zbNone" class="sm">ปิดทั้งหมด</button> <button id="zbFix" class="sm">ซ่อมอาวุธ</button></p>
 <div id="zbBox" style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px"></div>
 <p class="keys" style="margin:4px 0 0">Alt ค้าง = วิ่งเร็ว (ต้องเปิดสตามินา) · ลูกกลิ้งเมาส์ = ซูม · K = หน้าร่างกาย/แผล (เวลาหยุด) · B = พันแผลที่เลือดออกมากสุด · R = แก้ปืนติด</p>
 </div>
+<p class="keys" style="color:#ffd166">v24: ใช้จริงแล้ว = ผนังอาคารเป็นภาพวาดพิกเซลแปะบนโครง 3D (B) + มุมกล้องไอโซ 45° และระบบแบบ Zomboid ทั้งหมด (ยกเว้นล็อคเป้า) · ทดลอง: เส้นขอบตัวละครคมและเข้ม (แผง Tab)</p>
 <p class="keys">v23c: สวิตช์ทดลอง "เส้นเล็ง + เสาปะ สูง/กลาง/ต่ำ" (ปิดเป็นค่าเริ่มต้น): เส้นขาวจากปากกระบอก · คลิกขวาค้าง = เสาเส้นปะที่จุดเมาส์ ระดับ = ความสูง (สูง ~ระดับหัว กลาง ~ระดับตัว ต่ำ ~ระดับขา/ตัวที่นอน) · ชี้บนตัวซอมบี้ = ล็อกอ่อน ขยับเมาส์นิดเดียวหลุด · Q ค้าง + เลื่อนเมาส์ = เปลี่ยนระดับ · วงใหญ่ = ขอบเขตที่กระสุนตกเสมอ ศูนย์เล็กวิ่งในวง = จุดที่กระสุนไปจริง</p>
 <p class="keys">v22: ระบบทดลองแบบ Zomboid (กล่องด้านบน) · v21: เล็งอิสระจากมุมบนแบบ Zomboid + ช่วยเล็ง (กรอบบอกเป้า + วงบอกส่วนที่จะโดน) · กล้องเอียง 30° · ไม่มีมุมข้ามไหล่แล้ว · ซอมบี้ที่มองไม่เห็นแค่ถูกบัง/มืด ไม่หายไป · กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก</p>
 <p class="keys">WASD เดิน · Shift วิ่ง · C ย่อ · Z หมอบคลาน · คลิกขวาค้าง เล็ง · คลิกซ้าย ยิง/ฟาด · 1-4 อาวุธ (ปืนพก ลูกซอง AK ไม้เบสบอล) · R รีโหลด · F ผลัก/กระทืบ/ผลักประตูค้าง · Q ปิดประตู · E ใช้/เปิด/ค้น/เก็บ (ค้าง E เคลียร์เศษกระจก) · Space ปีน/ข้าม/กระโดดลง · T ไฟฉาย · Y คบไฟ · B พันแผล · X ปาหิน · V ตะโกนล่อ · I กระเป๋า · G ฟิลเตอร์ · M เสียง · H ปุ่มทั้งหมด · Tab แผงนี้</p>
@@ -4400,6 +4402,12 @@ try { Object.assign(OPT, JSON.parse(localStorage.getItem('tdp_aimopt') || '{}'))
 if (!OPT.v16) { OPT.v16 = 1; OPT.zn = 3; OPT.shDist = 1.6; OPT.fs = 1; }   // older saved panels had no count: start every tester on the new small number
 if (!OPT.v20) { OPT.v20 = 1; OPT.pix = 2; OPT.crisp = 1; OPT.outl = 1; }   // v20 (user 2026-12-15): pixel size 2 + crisp pixel colours + outline are the new defaults (filter not final, sliders stay)
 if (!OPT.v21) { OPT.v21 = 1; OPT.tilt = 30; OPT.assist = 1; }   // v21 (user 2026-12-15 "มุมภาพเอียง 30 องศาดีกว่า"): 30 deg tilt is the demo default; easy free aim on
+// v24 ADOPTED (user 2026-12-17 "แบบใช้ภาพแปะทับบนกำแพงดีกว่ามาก ... มุมภาพและรูปแบบที่เอามาจากซอบบอย นอกจากการล็อคเป้าของเขา ผ่านหมด เอามาใช้เป็นของเรา"):
+// buildings = 3D structure + painted pixel image surfaces (v23 B) and every v22 Zomboid pattern (iso 45 camera, wheel zoom, stamina, melee,
+// wear, lunge, back grab, swarm, herds, gun, wounds) are the new defaults (rules 01 ข12, 04 ซ6, 07, 08). Zomboid's target lock is NOT adopted
+// (the aim-lock rules stay as they are). Toggles stay in the Tab panel. OPT.chOut = v24 trial: sharp dark character outline (off by default).
+if (!OPT.v24) { OPT.v24 = 1; OPT.surf = 2; for (const k of ['zStam', 'zMelee', 'zWear', 'zLunge', 'zBack', 'zSwarm', 'zHerd', 'zWheel', 'zIso', 'zGun', 'zWound']) OPT[k] = 1; }
+if (OPT.chOut === undefined) OPT.chOut = 0; if (OPT.chOutW === undefined) OPT.chOutW = 1; if (OPT.chOutK === undefined) OPT.chOutK = 1;
 OPT.cam = 'fixed'; delete OPT.aimWalk; delete OPT.shDist;   // v20: CCTV removed; v21: 3PS + follow cams removed (user: no more 3PS)   // v20: CCTV camera removed; walking while aiming is standard now (07 ข1)
 let player, zombies, tracers, blood, decals, msgs, shake, flash, game, mouse = { x: W / 2, y: H / 2, l: 0, r: 0, px: W / 2, py: H / 2 }, keys = {}, pressed = {};
 let shots = [], waves = [], pickups = [], stonesFly = [], shards = [], bubbles = [], lightning = { t: 0, next: 20 }, doorFade = 0;
@@ -5021,6 +5029,16 @@ const SC = new THREE.Scene(); SC.background = new THREE.Color(0x000000);
 const CAM3 = new THREE.PerspectiveCamera(2 * Math.atan(H / 2 / FOC) * 180 / Math.PI, W / H, .05, 120); CAM3.up.set(0, 0, 1);
 const RT = new THREE.WebGLRenderTarget(RW, RH, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
 RT.depthTexture = new THREE.DepthTexture(RW, RH); RT.depthTexture.type = THREE.FloatType;
+// v24 TRIAL (user 2026-12-17 "เส้นขอบของตัวละครคมและเข้มกว่านี้"): characters (player, zombies, what they hold) are drawn once more as a flat
+// mask with their own depth; the post pass draws a solid dark line on every pixel next to a VISIBLE character pixel. OPT.chOut, off by default.
+const CRT = new THREE.WebGLRenderTarget(RW, RH, { type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, generateMipmaps: false });
+CRT.depthTexture = new THREE.DepthTexture(RW, RH); CRT.depthTexture.type = THREE.FloatType;
+const CMASK = new THREE.MeshBasicMaterial({ color: 0xffffff }), _cc = new THREE.Color();
+function charMask() { for (const m of M3.all) { for (const o of [m.root, m.extra]) if (o && !o.userData.chL) o.traverse(x => { if (x.isMesh) { x.layers.enable(1); o.userData.chL = 1; } }); }
+  for (const m of M3.all) if (m.root && m.root.userData.chL) m.root.traverse(x => { if (x.isMesh) x.layers.enable(1); });   // props picked up later
+  const bg = SC.background, ca = RND.getClearAlpha(); RND.getClearColor(_cc); SC.background = null; SC.overrideMaterial = CMASK; CAM3.layers.set(1);
+  RND.setRenderTarget(CRT); RND.setClearColor(0x000000, 1); RND.clear(); RND.render(SC, CAM3);
+  CAM3.layers.set(0); SC.overrideMaterial = null; SC.background = bg; RND.setClearColor(_cc, ca); RND.setRenderTarget(null); }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const col3 = c => new THREE.Color(c);
 // ---------------------------------------------------------------- materials
@@ -5400,7 +5418,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v23c three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v24 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5468,9 +5486,9 @@ VIS.update = (eye) => { const N = VIS.N, rt = VIS.rt, cc = RND.getClearColor(new
 const LUT_TEX = new THREE.DataTexture(new Uint8Array(1000 * 4), 1000, 1, THREE.RGBAFormat); LUT_TEX.magFilter = LUT_TEX.minFilter = THREE.NearestFilter;
 let LUT_G = -1; function syncLUT() { if (LUT_G === GRADE) return; LUT_G = GRADE; const l = GRADES[GRADE].lut, d = LUT_TEX.image.data; for (let i = 0; i < 1000; i++) { d[i * 4] = l[i * 3]; d[i * 4 + 1] = l[i * 3 + 1]; d[i * 4 + 2] = l[i * 3 + 2]; d[i * 4 + 3] = 255; } LUT_TEX.needsUpdate = true; }
 const POST = new THREE.ShaderMaterial({ uniforms: { tC: { value: RT.texture }, tD: { value: RT.depthTexture }, tLUT: { value: LUT_TEX }, tVis: { value: VIS.rt.texture }, fVP: { value: VIS.vp }, invPV: { value: new THREE.Matrix4() }, eye: { value: V3(0, 0, 0) },
-    pl: { value: V3(0, 0, 0) }, face: { value: 0 }, cone: { value: new THREE.Vector4(8, 3, .6, 0) }, lamps: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -99)) }, nl: { value: 0 }, dayK: { value: 0 }, torchR: { value: 0 }, fogOn: { value: 1 }, res: { value: new THREE.Vector2(RW, RH) }, showAll: { value: 0 }, dbg: { value: 0 }, dith: { value: 1 }, lv: { value: 10 }, outl: { value: 0 }, qm: { value: 0 }, nf: { value: new THREE.Vector2(.3, 120) } },
+    pl: { value: V3(0, 0, 0) }, face: { value: 0 }, cone: { value: new THREE.Vector4(8, 3, .6, 0) }, lamps: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -99)) }, nl: { value: 0 }, dayK: { value: 0 }, torchR: { value: 0 }, fogOn: { value: 1 }, res: { value: new THREE.Vector2(RW, RH) }, showAll: { value: 0 }, dbg: { value: 0 }, dith: { value: 1 }, lv: { value: 10 }, outl: { value: 0 }, qm: { value: 0 }, tM: { value: CRT.texture }, tMD: { value: CRT.depthTexture }, chO: { value: 0 }, chK: { value: 1 }, nf: { value: new THREE.Vector2(.3, 120) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tC, tD, tLUT; uniform sampler2D tVis; uniform mat4 fVP[6]; uniform mat4 invPV; uniform vec3 eye, pl; uniform float face, dayK, torchR, fogOn, showAll, dbg; uniform vec4 cone; uniform vec3 lamps[10]; uniform int nl; uniform vec2 res; uniform float dith, lv, outl, qm; uniform vec2 nf;
+  fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tC, tD, tLUT; uniform sampler2D tVis; uniform mat4 fVP[6]; uniform mat4 invPV; uniform vec3 eye, pl; uniform float face, dayK, torchR, fogOn, showAll, dbg; uniform vec4 cone; uniform vec3 lamps[10]; uniform int nl; uniform vec2 res; uniform float dith, lv, outl, qm, chO, chK; uniform sampler2D tM, tMD; uniform vec2 nf;
   float bay(vec2 p){ int x = int(mod(p.x,4.)), y = int(mod(p.y,4.)); int i = y*4+x; float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.; for(int k=0;k<16;k++){ if(k==i) return b[k]/16.-.47; } return 0.; }
   vec3 toS(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1./2.4))-.055, step(.0031308, c)); }
   float occD(vec3 d){ vec3 a = abs(d); int f = a.x >= a.y && a.x >= a.z ? (d.x > 0. ? 0 : 1) : a.y >= a.z ? (d.y > 0. ? 2 : 3) : (d.z > 0. ? 4 : 5); vec4 c = vec4(0.);
@@ -5485,6 +5503,7 @@ const POST = new THREE.ShaderMaterial({ uniforms: { tC: { value: RT.texture }, t
   float angD(float a, float b){ return abs(mod(a-b+9.42477796, 6.28318531)-3.14159265); }
   float seeR(float a){ float da = angD(a, face), side = cone.y, back = cone.y*.8, front = cone.x; float k = sm(clamp((da-cone.z)/.55,0.,1.)); float s = mix(front, side, k);
     return da > 1.5707963 ? mix(side, back, sm(clamp((da-1.5707963)/1.5707963,0.,1.))) : s; }
+  float chV(vec2 u) { return texture2D(tM, u).r > .5 && texture2D(tMD, u).r <= texture2D(tD, u).r + 2e-6 ? 1. : 0.; }
   void main(){ float dep = texture2D(tD, vUv).r; vec3 c = texture2D(tC, vUv).rgb;
     float lit = 1., visOut = 1.;
     if (fogOn > .5) { if (dep >= .99999) { lit = 0.; } else {
@@ -5506,10 +5525,13 @@ const POST = new THREE.ShaderMaterial({ uniforms: { tC: { value: RT.texture }, t
     vec3 outc = mix(blk, g, mix(.035, 1., lit));
     if (outl > .5) { vec2 px = 1./res; float c0 = lin(dep), nmin = min(min(lin(texture2D(tD, vUv + vec2(px.x, 0.)).r), lin(texture2D(tD, vUv - vec2(px.x, 0.)).r)), min(lin(texture2D(tD, vUv + vec2(0., px.y)).r), lin(texture2D(tD, vUv - vec2(0., px.y)).r)));
       if (nmin < c0 * .9 - .12) outc = mix(outc, blk * .5, .8); }   // v19 crisp mode: a dark 1-pixel line just outside anything that stands in front of what is behind it
+    if (chO > .5 && chV(vUv) < .5) { vec2 px = 1./res; float n = 0.;   // v24 trial: solid dark line around the visible character silhouette
+      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float r = max(abs(float(i)), abs(float(j))); if (r < .5 || r > chO + .1 || (r > 1.5 && abs(float(i)) == abs(float(j)))) continue; n = max(n, chV(vUv + vec2(float(i), float(j)) * px)); }
+      if (n > .5) outc = mix(outc, blk * .12, chK); }
     gl_FragColor = vec4(outc, 1.);
     if (dbg > .5) gl_FragColor = vec4(visOut, dep >= .99999 ? 1. : 0., 0., 1.); }` });
-function setPix(o) { const n = clamp(Math.round(o.pix || 2), 1, 6); if (n !== PX || RW !== Math.round(W / n)) { PX = n; RW = Math.round(W / n); RH = Math.round(H / n); RND.setSize(RW, RH, false); RT.setSize(RW, RH); POST.uniforms.res.value.set(RW, RH); }
-  POST.uniforms.dith.value = o.crisp ? 0 : (o.dith === undefined ? 1 : o.dith); POST.uniforms.lv.value = clamp(o.lv || 10, 4, 32); POST.uniforms.outl.value = o.crisp || o.outl ? 1 : 0; POST.uniforms.qm.value = o.surf ? 1 : 0; if (o.surf) POST.uniforms.lv.value = clamp(o.lvS || 16, 4, 32); }   // v19 pixel controls (01 ข9 user card 2026-12-15)
+function setPix(o) { const n = clamp(Math.round(o.pix || 2), 1, 6); if (n !== PX || RW !== Math.round(W / n)) { PX = n; RW = Math.round(W / n); RH = Math.round(H / n); RND.setSize(RW, RH, false); RT.setSize(RW, RH); CRT.setSize(RW, RH); POST.uniforms.res.value.set(RW, RH); }
+  POST.uniforms.dith.value = o.crisp ? 0 : (o.dith === undefined ? 1 : o.dith); POST.uniforms.lv.value = clamp(o.lv || 10, 4, 32); POST.uniforms.outl.value = o.crisp || o.outl ? 1 : 0; POST.uniforms.qm.value = o.surf ? 1 : 0; if (o.surf) POST.uniforms.lv.value = clamp(o.lvS || 16, 4, 32); POST.uniforms.chO.value = o.chOut ? clamp(o.chOutW || 1, 1, 2) : 0; POST.uniforms.chK.value = clamp(o.chOutK || 1, 0, 1); }   // v19 pixel controls (01 ข9 user card 2026-12-15)
 const POSTQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST), POSTS = new THREE.Scene(), POSTC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); POSTS.add(POSTQ);
 // ---------------------------------------------------------------- per-frame sync + render
 let builtFor = null, builtMap = '', builtPROPS = null;
@@ -5576,7 +5598,7 @@ function render(dt) { __dt = dt; M3.frame++; const p = player, f = showFloor(p);
   CAM3.position.set(C.x, C.y, C.z); CAM3.lookAt(C.x + CAM.fx * CAM.cp, C.y + CAM.fy * CAM.cp, C.z - CAM.sp); CAM3.setViewOffset(W, H, -(PAN[0] + sx), -(YOFF + PAN[1] + sy), W, H); CAM3.near = SH > .5 ? .05 : .3; CAM3.fov = 2 * Math.atan(H / 2 / FOC) * 180 / Math.PI; CAM3.far = OPT.zIso ? 260 : 120; CAM3.updateProjectionMatrix(); CAM3.updateMatrixWorld();
   // eye cube for the fog of war
   const eye = V3(p.x, p.y, p.z + Math.min(1.5, headZ() - .05)); syncOcc(f); OCC_MAT.uniforms.eye.value.copy(eye); VIS.update(eye);
-  RND.setRenderTarget(RT); RND.render(SC, CAM3); RND.setRenderTarget(null);
+  RND.setRenderTarget(RT); RND.render(SC, CAM3); RND.setRenderTarget(null); if (OPT.chOut) charMask();
   const U = POST.uniforms, cn = coneOf(); U.invPV.value.copy(CAM3.matrixWorld).multiply(CAM3.projectionMatrixInverse); U.eye.value.copy(eye); U.pl.value.set(p.x, p.y, p.z); U.face.value = p.face; U.cone.value.set(cn.r2, cn.n2, cn.ha, 0);
   const lampsOn = POWER && MAP_ID === 'wh' && f === 0 ? LAMPS_WH : []; U.nl.value = lampsOn.length; lampsOn.forEach(([x, y], i) => U.lamps.value[i].set(x, y, 0)); U.dayK.value = DAY ? .6 : 0; U.torchR.value = p.torchT > 0 ? 4.8 : 0; U.fogOn.value = window.__FOG === 0 ? 0 : 1; U.showAll.value = lightning.t > 0 ? .6 : 0;
   U.nf.value.set(CAM3.near, CAM3.far); RND.render(POSTS, POSTC);
@@ -5759,6 +5781,8 @@ for (const [id, k, unit] of [['aRS', 'aR'], ['aKS', 'aK'], ['aPS', 'aPull'], ['a
 // v19 pixel look controls (01 ข9) + walk while aiming toggle
 function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; if (typeof setPix === 'function') setPix(OPT); }
 $('pxS').oninput = () => { OPT.pix = +$('pxS').value; saveOpt(); syncPixUI(); }; $('lvS').oninput = () => { OPT.lv = +$('lvS').value; saveOpt(); syncPixUI(); };
+{ const c = $('o_chOut'), w = $('chWS'), k = $('chKS'); c.checked = !!OPT.chOut; w.value = OPT.chOutW; $('chWV').textContent = OPT.chOutW; k.value = OPT.chOutK; $('chKV').textContent = OPT.chOutK;
+  c.onchange = () => { OPT.chOut = c.checked ? 1 : 0; saveOpt(); syncPixUI(); }; w.oninput = () => { OPT.chOutW = +w.value; $('chWV').textContent = OPT.chOutW; saveOpt(); syncPixUI(); }; k.oninput = () => { OPT.chOutK = +k.value; $('chKV').textContent = OPT.chOutK; saveOpt(); syncPixUI(); }; }
 for (const k of ['dith', 'crisp', 'outl']) $('o_' + k).onchange = () => { OPT[k] = $('o_' + k).checked ? 1 : 0; saveOpt(); syncPixUI(); };
 syncPixUI();
 $('o_endless').checked = !!OPT.endless; $('o_endless').onchange = () => { OPT.endless = $('o_endless').checked ? 1 : 0; if (OPT.endless) { ZOMBIES_ON = true; zT.checked = true; try { localStorage.setItem('tdp_zombies', '1'); } catch (_) { } if (game) game.endT = 2; } saveOpt(); };
@@ -5991,7 +6015,7 @@ addEventListener('keyup', e => { if (e.code === 'AltLeft' || e.code === 'AltRigh
   const sync = () => { for (const k of ZB_KEYS) $('o_' + k).checked = !!OPT[k]; };
   for (const k of ZB_KEYS) $('o_' + k).onchange = () => { OPT[k] = $('o_' + k).checked ? 1 : 0; if (k === 'zIso') { $('tiS').disabled = !!OPT.zIso; } saveOpt(); };
   for (const [id, k] of [['zbSi', 'zScrInf'], ['zbLi', 'zLacInf'], ['zbIt', 'zInfT']]) { const el = $(id), v = $(id + 'V'); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
-  $('zbAll').onclick = () => { for (const k of ZB_KEYS) OPT[k] = k === 'zIso' ? OPT[k] : 1; sync(); saveOpt(); };
+  $('zbAll').onclick = () => { for (const k of ZB_KEYS) OPT[k] = 1; sync(); saveOpt(); };
   $('zbNone').onclick = () => { for (const k of ZB_KEYS) OPT[k] = 0; sync(); $('tiS').disabled = false; saveOpt(); };
   $('zbFix').onclick = () => { zbRepair(); say('ซ่อมอาวุธทุกชิ้นแล้ว (ทดสอบ)', 1.6); };
   $('cdS').min = 6; $('cdS').max = 24; $('tiS').disabled = !!OPT.zIso; sync(); })();
