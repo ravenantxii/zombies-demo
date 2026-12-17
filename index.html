@@ -50,6 +50,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <label><input type="checkbox" id="o_slow"> เล็งช้าลงเมื่อเมาส์อยู่บนซอมบี้</label>
 <label><input type="checkbox" id="o_magnet"> ดูดเข้าหาส่วนที่เล็งเบาๆ</label>
 <label><input type="checkbox" id="o_lock"> ล็อกเป้าอ่อน (ค้าง 0.15 วิ, สะบัดเมาส์หลุด)</label>
+<label style="color:#9fe870"><input type="checkbox" id="o_legWalk"> <b>v24b: ขาเดินขณะเล็ง/ยิง</b> (ครึ่งล่างเล่นท่าเดิน ครึ่งบนเล็ง/ยิงตามเดิม · ถอยหลัง = เดินถอย · เดินข้าง = ขาบิดไปทางเดิน)</label>
 <label style="color:#ffd166"><input type="checkbox" id="o_aLine"> <b>ทดลอง v23c: เส้นเล็งจากปากกระบอก + เสาปะ สูง/กลาง/ต่ำ</b> (ล็อกอ่อน · Q ค้าง + เลื่อนเมาส์ขึ้น/ลง = เปลี่ยนระดับ · วงใหญ่ = ขอบเขตกระสุน)</label>
 <label>&nbsp;&nbsp;ขนาดวงความแม่น <input type="range" id="lrS" min="0.8" max="3" step="0.1" style="width:90px;height:auto"> <b id="lrV"></b> เท่า</label>
 <label>&nbsp;&nbsp;แรงส่ายวง <input type="range" id="lwS" min="0" max="4" step="0.1" style="width:90px;height:auto"> <b id="lwV"></b> เท่า</label>
@@ -4397,10 +4398,11 @@ const WEAP = { pistol: { name: 'ปืนพก 9mm', slot: 1, mag: 12, ammo: 12
 const SLOT = ['pistol', 'shotgun', 'rifle_ak', 'bat'];
 let ZOMBIES_ON = false; try { ZOMBIES_ON = localStorage.getItem('tdp_zombies') === '1'; } catch (_) { }
 let DAY = false, POWER = false;                         // default atmosphere = night, power out (rule 05 ง1)
-const OPT = { pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 30, assist: 1, aR: 70, aK: .5, aPull: 1, aForg: 10, aPart: 'auto', aHeadD: 6, aRange: 14, alR: 1.6, alS: 2.2, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
+const OPT = { legWalk: 1, pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 30, assist: 1, aR: 70, aK: .5, aPull: 1, aForg: 10, aPart: 'auto', aHeadD: 6, aRange: 14, alR: 1.6, alS: 2.2, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('tdp_aimopt') || '{}')); } catch (_) { }
 if (!OPT.v16) { OPT.v16 = 1; OPT.zn = 3; OPT.shDist = 1.6; OPT.fs = 1; }   // older saved panels had no count: start every tester on the new small number
 if (!OPT.v20) { OPT.v20 = 1; OPT.pix = 2; OPT.crisp = 1; OPT.outl = 1; }   // v20 (user 2026-12-15): pixel size 2 + crisp pixel colours + outline are the new defaults (filter not final, sliders stay)
+if (!OPT.v24b) { OPT.v24b = 1; OPT.legWalk = 1; }   // v24b (user 2026-12-17 "การเดินยิง ต้องทำให้ขาขยับด้วย"): legs walk while aiming, on
 if (!OPT.v21) { OPT.v21 = 1; OPT.tilt = 30; OPT.assist = 1; }   // v21 (user 2026-12-15 "มุมภาพเอียง 30 องศาดีกว่า"): 30 deg tilt is the demo default; easy free aim on
 // v24 ADOPTED (user 2026-12-17 "แบบใช้ภาพแปะทับบนกำแพงดีกว่ามาก ... มุมภาพและรูปแบบที่เอามาจากซอบบอย นอกจากการล็อคเป้าของเขา ผ่านหมด เอามาใช้เป็นของเรา"):
 // buildings = 3D structure + painted pixel image surfaces (v23 B) and every v22 Zomboid pattern (iso 45 camera, wheel zoom, stamina, melee,
@@ -4620,7 +4622,7 @@ function updatePlayer(dt) {
     if (!p.onTop && p.stance !== 'prone') {   // v20 STANDARD (user 2026-12-15 "การเดินขณะเล็งผ่าน เอาเข้าระบบจริง", rule 07 ข1): slow walk while aiming, facing stays on the aim, no running
       let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
       if (mx || my) { const Y = tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
-        move(p, wx / l * sp * dt, wy / l * sp * dt); p.walk += dt * sp * 4.2; p.lastMove = 0; p.aimMove = sp; } else p.aimMove = 0; } else p.aimMove = 0;
+        move(p, wx / l * sp * dt, wy / l * sp * dt); p.walk += dt * sp * 4.2; p.lastMove = 0; p.aimMove = sp; p.aimDir = Math.atan2(wy, wx); } else p.aimMove = 0; } else p.aimMove = 0;   // v24b: aimDir = where the legs walk (r3 legLayer)
     if (p.stoneMode) { if (pressed.Fire) throwStone(); }
     else if (WEAP[p.weapon].melee) { if (pressed.Fire && p.cd <= 0) { startAct('swing', zbSwingDur(.75)); zbUse(.07); } }
     else if (pressed.Fire || (mouse.l && WEAP[p.weapon].auto)) fire(); }
@@ -5354,6 +5356,8 @@ async function loadChars() {
   const parseC = j => { const c = THREE.AnimationClip.parse(j); c.userData = j.userData || {}; return c; };
   for (const k in cj.P) { const c = parseC(cj.P[k]); c.tracks = c.tracks.filter(t => !/\.position$/.test(t.name) || /^(root|pelvis)\./.test(t.name)); CH.clipsP[k] = c; }   // slim body keeps its own bone lengths (bake opt stripPos)
   for (const id of ['zm', 'zf']) { CH.clipsZ[id] = {}; for (const k in cj.Z[id]) CH.clipsZ[id][k] = parseC(cj.Z[id][k]); }
+  // v24b (user 2026-12-17 "การเดินยิง ต้องทำให้ขาขยับด้วย ก็แค่แบ่งช่วงครึ่งล่าง"): legs-only copies of the walk clips for the lower-body layer
+  for (const k of ['Walk_Loop', 'Crouch_Fwd_Loop']) { const c = CH.clipsP[k]; CH.legsP = CH.legsP || {}; CH.legsP[k] = new THREE.AnimationClip('legs_' + k, c.duration, c.tracks.filter(t => LEG_RE.test(t.name))); }
   M3.ready = true; chStatus('3D จริง (WebGL)'); }
 const ACT_CLIP = { swing: 'Bat_Swing', stomp: 'Stomp', shove: 'Shove', throw: 'OverhandThrow', vault: 'Vault', climb: 'ClimbUp_1m', jump: 'Jump_Land', search: 'Search_Loop', door: 'Interact', bandage: 'Consume', reload: 'Pistol_Reload' };
 function makeChar(kind, e) { const zi = (e.zid || 0) % 2, tpl = kind === 'p' ? CH.tplP : CH.tplZ[zi]; const root = new THREE.Group(), inner = skClone(tpl);
@@ -5399,14 +5403,37 @@ function aimBend(e, m) { m.muzzle = null; if (!(e.aim && WEAP[e.weapon].gun && !
   m.root.updateMatrixWorld(true); const right = V3(Math.sin(e.face), -Math.cos(e.face), 0), want = clamp(e.aimPitch, -80, 70) * Math.PI / 180, S = ['spine_01', 'spine_02', 'spine_03'].map(n => m.bones[n]).filter(Boolean);
   for (let it = 0; it < 2; it++) { const a = gunAxis(m), d = clamp(want - Math.asin(clamp(a.z, -1, 1)), -.9, .9); if (Math.abs(d) < .003) break; for (const b of S) rotBoneWorld(b, right, d / S.length); }
   const a = gunAxis(m); m.prop.getWorldPosition(_v); const L = barrelOf(m.propId).len; m.muzzle = [_v.x + a.x * L, _v.y + a.y * L, _v.z + a.z * L]; }
-function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' ? pickP : pickZ)(e, m); m.mixer.update(M3.dt);
+// ---------- v24b lower-body layer: legs walk while the upper body aims / shoots ----------
+// Main mixer plays the aim/shoot/reload clip on the whole body; a second mixer then plays the walk clip on the leg bones only and the
+// result is blended in by legW (smooth start/stop). Walking backwards plays the walk clip in reverse; walking sideways turns the hips
+// toward the walk direction (max 70 deg) and spine_01 turns back the same amount, so the chest, arms and gun stay on the aim.
+const LEG_RE = /^(thigh|calf|foot|ball)_[lr]\.quaternion$/, LEG_B = ['thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'], _lq = LEG_B.map(() => new THREE.Quaternion()), _up = V3(0, 0, 1);
+function wrapA(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+function legLayer(e, m) { const act = e.act && /^(swing|reload|throw)$/.test(e.act.name);
+  const on = OPT.legWalk && e.aim && e.aimMove > 0 && !e.dead && !e.grab && e.stance !== 'prone' && (!e.act || act) && CH.legsP;
+  m.legW = clamp((m.legW || 0) + (on ? 1 : -1) * M3.dt * 8, 0, 1); if (on) { m.legSp = e.aimMove; m.legDir = e.aimDir; m.legCr = e.stance === 'crouch'; }
+  if (m.legW <= 0) { m.legOff = 0; return; }
+  if (!m.legMix) { m.legMix = new THREE.AnimationMixer(m.inner); m.legAct = {}; }
+  const k = m.legCr ? 'Crouch_Fwd_Loop' : 'Walk_Loop'; let a = m.legAct[k]; if (!a) { a = m.legAct[k] = m.legMix.clipAction(CH.legsP[k]); a.setLoop(THREE.LoopRepeat, Infinity); }
+  for (const n in m.legAct) if (m.legAct[n] !== a) m.legAct[n].stop(); if (!a.isRunning()) a.play();
+  let off = wrapA((m.legDir || 0) - e.face), back = Math.abs(off) > Math.PI * .58; if (back) off = wrapA(off - Math.PI);   // more than ~105 deg off the aim = walk backwards
+  off = clamp(off, -1.22, 1.22); m.legOff = (m.legOff || 0) + (off - (m.legOff || 0)) * Math.min(1, M3.dt * 10);
+  a.timeScale = (back ? -1 : 1) * (m.legSp || .7) / (m.legCr ? .8 : 1.0);   // same speed match as the normal walk (pickP)
+  LEG_B.forEach((n, i) => m.bones[n] && _lq[i].copy(m.bones[n].quaternion));
+  m.legMix.update(on ? M3.dt : M3.dt * .5);
+  LEG_B.forEach((n, i) => { const b = m.bones[n]; if (b) b.quaternion.slerpQuaternions(_lq[i], _q2.copy(b.quaternion), m.legW); }); }
+function legTwist(e, m) { const t = (m.legOff || 0) * (m.legW || 0), pv = m.bones.pelvis, sp = m.bones.spine_01; if (Math.abs(t) < .002 || !pv || !sp) return;
+  m.tw = [pv.quaternion.clone(), sp.quaternion.clone()];   // shoot clips have no hip/spine keys: undo the twist next frame or it piles up
+  m.root.updateMatrixWorld(true); rotBoneWorld(pv, _up, t); rotBoneWorld(sp, _up, -t); }
+function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.bones.pelvis.quaternion.copy(m.tw[0]); m.bones.spine_01.quaternion.copy(m.tw[1]); m.tw = null; }
+  (kind === 'p' ? pickP : pickZ)(e, m); m.mixer.update(M3.dt); if (kind === 'p') legLayer(e, m);
   const face = kind === 'z' && (e.state === 'down' || e.state === 'rise' || e.state === 'lie') ? (e.downFace || 0) + Math.PI : e.face;
   m.root.position.set(e.x, e.y, e.z); m.root.rotation.z = face + Math.PI / 2; m.root.updateMatrixWorld(true);
   // weapon from the clip (its socket matrix comes with the clip), flashlight / torch in the left hand
   const pr = m.cur && m.cur.getClip().userData && m.cur.getClip().userData.prop, pid = pr ? pr.id : '';
   if (pid !== m.propId) { if (m.prop) m.prop.parent.remove(m.prop); m.prop = null; m.propId = pid; if (pid && CH.weapons[pid]) { const o = skClone(CH.weapons[pid]); o.matrixAutoUpdate = false; o.matrix.fromArray(pr.m); m.bones[pr.hand === 'l' ? 'hand_l' : 'hand_r'].add(o); m.prop = o; } }
   if (m.wantExtra !== m.extraId) { if (m.extra) m.extra.parent.remove(m.extra); m.extra = null; m.extraId = m.wantExtra; if (m.wantExtra) { const o = skClone(CH.weapons[m.wantExtra]); SC.add(o); m.extra = o; } }
-  if (kind === 'p') aimBend(e, m);
+  if (kind === 'p') { legTwist(e, m); aimBend(e, m); }
   if (m.extra) { const hl = m.bones.hand_l.getWorldPosition(_v); const f = V3(Math.cos(e.face), Math.sin(e.face), 0);
     if (m.extraId === 'torch') { m.extra.quaternion.setFromUnitVectors(V3(0, 1, 0), V3(Math.cos(e.face) * .25, Math.sin(e.face) * .25, 1).normalize()); m.extra.position.copy(hl).add(V3(f.x * .05, f.y * .05, -.06)); }
     else { m.extra.quaternion.setFromUnitVectors(V3(0, 0, -1), V3(f.x, f.y, -.17).normalize()); m.extra.position.copy(hl); }
@@ -5418,7 +5445,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v24 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v24b three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5776,7 +5803,7 @@ const $ = id => document.getElementById(id);
 $('mapS').value = MAP_ID; $('mapS').onchange = () => { MAP_ID = $('mapS').value; try { localStorage.setItem('tdp_map', MAP_ID); } catch (_) { } $('go').textContent = 'เริ่ม (แผนที่ใหม่)'; };
 function saveOpt() { try { localStorage.setItem('tdp_aimopt', JSON.stringify(OPT)); } catch (_) { } }
 $('skS').value = OPT.skill; $('skV').textContent = OPT.skill; $('skS').oninput = () => { OPT.skill = +$('skS').value; $('skV').textContent = OPT.skill; saveOpt(); };
-for (const k of ['slow', 'magnet', 'lock', 'shotDbg', 'assist', 'aLine']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
+for (const k of ['slow', 'magnet', 'lock', 'shotDbg', 'assist', 'aLine', 'legWalk']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
 for (const [id, k, unit] of [['aRS', 'aR'], ['aKS', 'aK'], ['aPS', 'aPull'], ['aFS', 'aForg'], ['aHS', 'aHeadD'], ['znS', 'zn'], ['tiS', 'tilt'], ['egS', 'endGap'], ['emS', 'endMax'], ['lrS', 'alR'], ['lwS', 'alS']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
 // v19 pixel look controls (01 ข9) + walk while aiming toggle
 function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; if (typeof setPix === 'function') setPix(OPT); }
