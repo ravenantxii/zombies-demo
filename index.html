@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v22c</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v23c</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -27,7 +27,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v22c โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v23c โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -49,7 +49,9 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <label><input type="checkbox" id="o_slow"> เล็งช้าลงเมื่อเมาส์อยู่บนซอมบี้</label>
 <label><input type="checkbox" id="o_magnet"> ดูดเข้าหาส่วนที่เล็งเบาๆ</label>
 <label><input type="checkbox" id="o_lock"> ล็อกเป้าอ่อน (ค้าง 0.15 วิ, สะบัดเมาส์หลุด)</label>
-<label style="color:#ffd166"><input type="checkbox" id="o_aLine"> <b>ทดลอง v23b: เส้นเล็งจากปากกระบอก + เสาปะ 3 ระดับ</b> (เล็งแล้วเสาขึ้นที่เป้า ล็อกตัวซอมบี้ · Q ค้าง + เลื่อนเมาส์ขึ้น/ลง = สูง/กลาง/ต่ำ · วงความนิ่งยังอยู่)</label>
+<label style="color:#ffd166"><input type="checkbox" id="o_aLine"> <b>ทดลอง v23c: เส้นเล็งจากปากกระบอก + เสาปะ สูง/กลาง/ต่ำ</b> (ล็อกอ่อน · Q ค้าง + เลื่อนเมาส์ขึ้น/ลง = เปลี่ยนระดับ · วงใหญ่ = ขอบเขตกระสุน)</label>
+<label>&nbsp;&nbsp;ขนาดวงความแม่น <input type="range" id="lrS" min="0.8" max="3" step="0.1" style="width:90px;height:auto"> <b id="lrV"></b> เท่า</label>
+<label>&nbsp;&nbsp;แรงส่ายวง <input type="range" id="lwS" min="0" max="4" step="0.1" style="width:90px;height:auto"> <b id="lwV"></b> เท่า</label>
 <label><input type="checkbox" id="o_assist"> <b>ช่วยเล็งแบบ Zomboid</b> (หาเป้าใกล้เคอร์เซอร์ เลือกส่วนให้เอง)</label>
 <label>&nbsp;&nbsp;รัศมีหาเป้า <input type="range" id="aRS" min="20" max="160" step="5" style="width:100px;height:auto"> <b id="aRV"></b> px</label>
 <label>&nbsp;&nbsp;ยิ่งไกลรัศมียิ่งกว้าง <input type="range" id="aKS" min="0" max="2" step="0.1" style="width:90px;height:auto"> <b id="aKV"></b></label>
@@ -75,7 +77,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <div id="zbBox" style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px"></div>
 <p class="keys" style="margin:4px 0 0">Alt ค้าง = วิ่งเร็ว (ต้องเปิดสตามินา) · ลูกกลิ้งเมาส์ = ซูม · K = หน้าร่างกาย/แผล (เวลาหยุด) · B = พันแผลที่เลือดออกมากสุด · R = แก้ปืนติด</p>
 </div>
-<p class="keys">v23b: สวิตช์ทดลอง "เส้นเล็งจากปากกระบอก + เสาปะ 3 ระดับ" (ปิดเป็นค่าเริ่มต้น): เส้นขาวจากปากกระบอกไปจุดเล็ง · คลิกขวาค้าง = เสาเส้นปะตั้งที่เป้า (ใกล้ซอมบี้ = ล็อกตัวนั้น) · Q ค้าง + เลื่อนเมาส์ขึ้น/ลง = สูง (หัว) / กลาง (ตัว) / ต่ำ (ตัวคลาน, ขา) · วงใหญ่ = โอกาสโดน ศูนย์เล็ก = จุดที่กระสุนไปจริง</p>
+<p class="keys">v23c: สวิตช์ทดลอง "เส้นเล็ง + เสาปะ สูง/กลาง/ต่ำ" (ปิดเป็นค่าเริ่มต้น): เส้นขาวจากปากกระบอก · คลิกขวาค้าง = เสาเส้นปะที่จุดเมาส์ ระดับ = ความสูง (สูง ~ระดับหัว กลาง ~ระดับตัว ต่ำ ~ระดับขา/ตัวที่นอน) · ชี้บนตัวซอมบี้ = ล็อกอ่อน ขยับเมาส์นิดเดียวหลุด · Q ค้าง + เลื่อนเมาส์ = เปลี่ยนระดับ · วงใหญ่ = ขอบเขตที่กระสุนตกเสมอ ศูนย์เล็กวิ่งในวง = จุดที่กระสุนไปจริง</p>
 <p class="keys">v22: ระบบทดลองแบบ Zomboid (กล่องด้านบน) · v21: เล็งอิสระจากมุมบนแบบ Zomboid + ช่วยเล็ง (กรอบบอกเป้า + วงบอกส่วนที่จะโดน) · กล้องเอียง 30° · ไม่มีมุมข้ามไหล่แล้ว · ซอมบี้ที่มองไม่เห็นแค่ถูกบัง/มืด ไม่หายไป · กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก</p>
 <p class="keys">WASD เดิน · Shift วิ่ง · C ย่อ · Z หมอบคลาน · คลิกขวาค้าง เล็ง · คลิกซ้าย ยิง/ฟาด · 1-4 อาวุธ (ปืนพก ลูกซอง AK ไม้เบสบอล) · R รีโหลด · F ผลัก/กระทืบ/ผลักประตูค้าง · Q ปิดประตู · E ใช้/เปิด/ค้น/เก็บ (ค้าง E เคลียร์เศษกระจก) · Space ปีน/ข้าม/กระโดดลง · T ไฟฉาย · Y คบไฟ · B พันแผล · X ปาหิน · V ตะโกนล่อ · I กระเป๋า · G ฟิลเตอร์ · M เสียง · H ปุ่มทั้งหมด · Tab แผงนี้</p>
 <button id="go">เริ่ม</button> <button id="cont" class="hide" style="background:#3a4246;color:#e6e0d2">เล่นต่อ</button></div></div>
@@ -4393,7 +4395,7 @@ const WEAP = { pistol: { name: 'ปืนพก 9mm', slot: 1, mag: 12, ammo: 12
 const SLOT = ['pistol', 'shotgun', 'rifle_ak', 'bat'];
 let ZOMBIES_ON = false; try { ZOMBIES_ON = localStorage.getItem('tdp_zombies') === '1'; } catch (_) { }
 let DAY = false, POWER = false;                         // default atmosphere = night, power out (rule 05 ง1)
-const OPT = { pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 30, assist: 1, aR: 70, aK: .5, aPull: 1, aForg: 10, aPart: 'auto', aHeadD: 6, aRange: 14, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
+const OPT = { pix: 2, dith: 1, lv: 10, crisp: 1, outl: 1, tilt: 30, assist: 1, aR: 70, aK: .5, aPull: 1, aForg: 10, aPart: 'auto', aHeadD: 6, aRange: 14, alR: 1.6, alS: 2.2, endless: 0, endGap: 6, endMax: 12, skill: 30, slow: 1, magnet: 1, lock: 1, shotDbg: 1, cam: 'fixed', camDist: 11.5, zn: 3, shDist: 1.6, fs: 1 };   // v16: zn = zombies at the start (user: far too many), shDist = shoulder-view distance (user: close like RE4-6/9), fs = forced fullscreen + mouse lock   // aim test panel (rule 07 ช1-ช5); bullet path on by default (07 ฉ11 v22)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('tdp_aimopt') || '{}')); } catch (_) { }
 if (!OPT.v16) { OPT.v16 = 1; OPT.zn = 3; OPT.shDist = 1.6; OPT.fs = 1; }   // older saved panels had no count: start every tester on the new small number
 if (!OPT.v20) { OPT.v20 = 1; OPT.pix = 2; OPT.crisp = 1; OPT.outl = 1; }   // v20 (user 2026-12-15): pixel size 2 + crisp pixel colours + outline are the new defaults (filter not final, sliders stay)
@@ -4656,6 +4658,7 @@ function fire() { const p = player, wp = WEAP[p.weapon]; if (p.cd > 0) return;
   for (let k = 0; k < pellets; k++) {
     let sx = AIM.sx, sy = AIM.sy; if (pellets > 1) { const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * AIM.r * .45; sx += Math.cos(a) * rr; sy += Math.sin(a) * rr; }
     if (wp.auto) { sx += rnd(-1, 1) * p.recoil * 10; sy += rnd(-1, 1) * p.recoil * 10; }   // long bursts bloom (07 ฉ14)
+    if (OPT.aLine) [sx, sy] = alClamp(sx, sy);   // v23c pole trial: the big circle is a hard bound for every bullet / pellet
     const tg = OPT.aLine ? aimTarget(sx, sy) /* v23b pole trial: the small sight = exactly where the bullet goes */ : shotAt(sx, sy); let end = tg.pt, label = 'ไม่โดนอะไร', col = '#ffffff';
     // bullets fly from the muzzle to the aimed point; anything in between (walls, props, another body) takes it (05 ข3, 07 ฉ6)
     const [tb, hb, glass] = segBlock(mz, end, f); for (const [, wb] of glass) glassHit(wb, true);
@@ -5397,7 +5400,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v23b three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v23c three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5752,7 +5755,7 @@ $('mapS').value = MAP_ID; $('mapS').onchange = () => { MAP_ID = $('mapS').value;
 function saveOpt() { try { localStorage.setItem('tdp_aimopt', JSON.stringify(OPT)); } catch (_) { } }
 $('skS').value = OPT.skill; $('skV').textContent = OPT.skill; $('skS').oninput = () => { OPT.skill = +$('skS').value; $('skV').textContent = OPT.skill; saveOpt(); };
 for (const k of ['slow', 'magnet', 'lock', 'shotDbg', 'assist', 'aLine']) { const el = $('o_' + k); el.checked = !!OPT[k]; el.onchange = () => { OPT[k] = el.checked ? 1 : 0; if (k === 'lock' && !OPT.lock) AIM.lock = null; saveOpt(); }; }
-for (const [id, k, unit] of [['aRS', 'aR'], ['aKS', 'aK'], ['aPS', 'aPull'], ['aFS', 'aForg'], ['aHS', 'aHeadD'], ['znS', 'zn'], ['tiS', 'tilt'], ['egS', 'endGap'], ['emS', 'endMax']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
+for (const [id, k, unit] of [['aRS', 'aR'], ['aKS', 'aK'], ['aPS', 'aPull'], ['aFS', 'aForg'], ['aHS', 'aHeadD'], ['znS', 'zn'], ['tiS', 'tilt'], ['egS', 'endGap'], ['emS', 'endMax'], ['lrS', 'alR'], ['lwS', 'alS']]) { const el = $(id), v = $(id.replace('S', 'V')); el.value = OPT[k]; v.textContent = OPT[k]; el.oninput = () => { OPT[k] = +el.value; v.textContent = OPT[k]; saveOpt(); }; }
 // v19 pixel look controls (01 ข9) + walk while aiming toggle
 function syncPixUI() { $('pxS').value = OPT.pix; $('pxV').textContent = OPT.pix; $('lvS').value = OPT.lv; $('lvV').textContent = OPT.lv; $('o_dith').checked = !!OPT.dith && !OPT.crisp; $('o_dith').disabled = !!OPT.crisp; $('o_crisp').checked = !!OPT.crisp; $('o_outl').checked = !!(OPT.outl || OPT.crisp); $('o_outl').disabled = !!OPT.crisp; if (typeof setPix === 'function') setPix(OPT); }
 $('pxS').oninput = () => { OPT.pix = +$('pxS').value; saveOpt(); syncPixUI(); }; $('lvS').oninput = () => { OPT.lv = +$('lvS').value; saveOpt(); syncPixUI(); };
@@ -6006,37 +6009,46 @@ window.__ZEV = s => eval(s);   // test hook (tools): evaluate inside the game's 
 // - Q held while aiming: the lock and the cursor stay put; mouse up/down picks the tier. Release Q: the tier stays, the mouse moves the pole again.
 // - The steadiness circles stay (07 ช1): the big circle sways round the tier point (= chance to hit), the small sight wandering inside it = exactly where the bullet goes.
 //   Aiming at the head tier does not mean a head hit. Walls / props / glass between the muzzle and that point still take the bullet (05 ข3, 07 ข5).
+//  round 3: "เสาเส้นปะ ... ไม่ใช่การบอกว่าเล็งอะไร เช่น หัว ตัว ขา แต่เป็นการเล็ง สูง กลาง ต่ำ สูงคือระดับหัว กลางคือระดับตัว ต่ำคือระดับขา แต่ถ้าซอมบี้นอนอยู่ ก็ต้องยิงระดับต่ำ"
+//           "วงใหญ่สุด = รัศมีความแม่นยำ ... ยิ่งแม่นวงยิ่งเล็กและส่ายน้อย ... ขอบเขตที่ชัดเจนว่ากระสุนจะอยู่ในวงนี้ (ของนายยังเล็กและนิ่งไป)" / "ศูนย์เล็ง = จุดตกกระทบที่แน่นอน วิ่งไปมาในวง"
+//           "การล็อคเป้า ให้ล็อคที่ตัวซอมบี้ได้แบบอ่อนๆ ไม่ล็อคตายตัว แค่ขยับนิดหน่อยก็ออกจากการเล็งเป้านั้นได้"
+//  => tiers are fixed HEIGHTS above the target's floor (not snapped to bones); soft lock (cursor on a zombie ~.12 s, a small mouse move breaks it);
+//     big circle = hard bound of the bullet, bigger + swaying (Tab sliders alR / alS), the small sight roams inside it.
 // When the switch is OFF nothing here runs and the game is as before (two circles + easy aim, rule 07 ช1-ช5, ช11).
-const AL = { lvl: 1, q: 0, qy: 0, l0: 1, z: null, G: null, pt: null, hx: null };
-const AL_TIER = ['สูง', 'กลาง', 'ต่ำ'], AL_PART = ['หัว', 'ตัว', 'ตัวคลาน/ขา'], AL_FIX = [1.62, 1.15, .35], AL_COL = ['#ff5a4e', '#7fe08a', '#8fd0ff'];
+const AL = { lvl: 1, q: 0, qy: 0, l0: 1, z: null, G: null, pt: null, hv: null, hvT: 0, ax: 0, ay: 0, noRe: null };
+const AL_TIER = ['สูง', 'กลาง', 'ต่ำ'], AL_FIX = [1.42, 1.0, .3], AL_COL = ['#ff5a4e', '#7fe08a', '#8fd0ff'];
 function alQ() { return !!(OPT.aLine && player && player.aim && keys.KeyQ); }
 function alFloorPt(sx, sy, z0) { const r = camRay(sx, sy); if (r.d[2] > -1e-4) return null; const t = (z0 - r.o[2]) / r.d[2]; return [r.o[0] + r.d[0] * t, r.o[1] + r.d[1] * t, z0]; }
 function alMouse(dx, dy) {   // mousemove hook: while Q is held the cursor stays put and the vertical move picks the tier
   if (!OPT.aLine) return false;
   if (!alQ()) { const o = Math.hypot(AIM.ox, AIM.oy); if (o > 0) { const k = Math.max(0, o - Math.hypot(dx, dy) * .35) / o; AIM.ox *= k; AIM.oy *= k; } return false; }   // after Q: the held offset melts only while the mouse moves (no drift when still)
   AIM.ox -= dx; AIM.oy -= dy; AL.qy += dy; return true; }
-function alTiers(z) {   // the 3 tier points [high, mid, low] on a locked zombie (its real bones, 07 ช6) or null
-  const J = jointsOf(z); if (!J) return null; const low = LOWZ(z) ? (J.h[2] > (z.z || 0) + .05 ? J.h : J.c) : partPt(J, 'leg');   // crawler: its head, unless the clip sinks the head bone under the floor (found 2026-12-17), then its shoulders
-  return [J.h.slice(), partPt(J, 'body').slice(), low.slice()]; }
-function alPickZ() {   // the zombie nearest the cursor on screen, inside a radius that grows with distance, really in sight (same test as the v21 easy aim)
+function alOverZ() {   // the zombie whose body is right under the cursor (a few px slack), really in sight
   const p = player, f = showFloor(p); let best = null;
   for (const z of zombies) { if (z.state === 'dead' || showFloor(z) !== f) continue; const dW = Math.hypot(z.x - p.x, z.y - p.y); if (dW > OPT.aRange) continue;
-    if (dW > 1.2 && (!los(f, p, z) || !seeable(z, dW))) continue; const J = jointsOf(z); if (!J) continue;
-    const Rp = OPT.aR * (1 + OPT.aK * dW / 10) * (z === AL.z ? 1.3 : 1), d = zPxDist(z, J, AIM.x, AIM.y); if (d < Rp && (!best || d < best.d)) best = { z, d }; }
+    if (dW > 1.2 && (!los(f, p, z) || !seeable(z, dW))) continue; const J = jointsOf(z); if (!J) continue; const d = zPxDist(z, J, AIM.x, AIM.y); if (d < 8 && (!best || d < best.d)) best = { z, d }; }
   return best ? best.z : null; }
+const AL_BREAK = 26;   // px of mouse travel that breaks a soft lock
+function alLock(dt) { const p = player;
+  if (!p.aim) { AL.z = null; AL.hv = null; AL.noRe = null; return; }
+  if (AL.z && AL.z.state === 'dead') AL.z = null;
+  if (AL.q) { if (AL.z) { AL.ax = AIM.x; AL.ay = AIM.y; } return; }   // Q held: the lock stays, the anchor follows the frozen cursor
+  if (AL.z) { if (Math.hypot(AIM.x - AL.ax, AIM.y - AL.ay) > AL_BREAK) { AL.noRe = AL.z; AL.z = null; } return; }   // soft: a small move breaks it
+  const over = alOverZ(); if (AL.noRe && over !== AL.noRe) AL.noRe = null;   // the cursor must leave a zombie before it can lock it again
+  if (over && over !== AL.noRe) { if (AL.hv === over) AL.hvT += dt; else { AL.hv = over; AL.hvT = 0; } if (AL.hvT > .12) { AL.z = over; AL.ax = AIM.x; AL.ay = AIM.y; AL.hv = null; } }
+  else { AL.hv = null; AL.hvT = 0; } }
 function alAim(dt) { const p = player, wp = WEAP[p.weapon];
   if (alQ()) { if (!AL.q) { AL.q = 1; AL.qy = 0; AL.l0 = AL.lvl; } const nl = clamp(AL.l0 + Math.round(AL.qy / 45), 0, 2); if (nl !== AL.lvl) { AL.lvl = nl; sfx('click', .25); } }
   else AL.q = 0;
-  // lock: only a zombie (the tier picks the part); kept while Q is held
-  if (!p.aim) AL.z = null; else if (!AL.q || !AL.z || AL.z.state === 'dead') AL.z = alPickZ();
-  const T3 = AL.z && alTiers(AL.z);
-  if (T3) { AL.pt = T3[AL.lvl]; AL.G = AL.lvl === 2 && LOWZ(AL.z) ? [AL.pt[0], AL.pt[1]] : [AL.z.x, AL.z.y]; AL.hx = T3; }
-  else { AL.hx = null; if (!AL.q || !AL.G) { const fp = alFloorPt(AIM.x, AIM.y, p.z + AL_FIX[AL.lvl]); if (fp) AL.G = [fp[0], fp[1]]; }
-    if (AL.G) AL.pt = [AL.G[0], AL.G[1], p.z + AL_FIX[AL.lvl]]; }
+  // soft lock on a zombie only: the pole stands on it and walks with it; the tier is a HEIGHT, not a body part
+  alLock(dt);
+  if (AL.z) AL.G = alPoleXY(AL.z, AL_FIX[AL.lvl]); else if (!AL.q || !AL.G) { const fp = alFloorPt(AIM.x, AIM.y, p.z + AL_FIX[AL.lvl]); if (fp) AL.G = [fp[0], fp[1]]; }
+  if (AL.G) AL.pt = [AL.G[0], AL.G[1], (AL.z ? AL.z.z : p.z) + AL_FIX[AL.lvl]];
   if (!AL.pt) return;
   // the two steadiness circles (07 ช1) round the tier point: big = where the shot may land (sways with the hands), small = where it goes right now
-  const sk = OPT.skill / 100, fear = p.fear, r = aimRadius(p, wp); AIM.r += (r - AIM.r) * (1 - Math.pow(.001, dt)); AIM.wt += dt; const T = AIM.wt;
-  const c = P(...AL.pt), amp = (1 - .78 * sk) * (.5 + .5 * (1 - p.focus)) * (6 + fear * 6) + p.recoil * 8;
+  // big circle = the accuracy radius and a HARD bound (every bullet lands inside); size from the same accuracy rules (gun, walking, recoil, blood, fear, skill) x alR, sway x alS
+  const sk = OPT.skill / 100, fear = p.fear, r = aimRadius(p, wp) * (OPT.alR || 1.6) + 6; AIM.r += (r - AIM.r) * (1 - Math.pow(.001, dt)); AIM.wt += dt; const T = AIM.wt;
+  const c = P(...AL.pt), amp = ((1 - .78 * sk) * (.5 + .5 * (1 - p.focus)) * (6 + fear * 6) + 3 * (1 - sk) + p.recoil * 8) * (OPT.alS || 2.2);
   AIM.bx = c[0] + (Math.sin(T * 1.3) * .7 + Math.sin(T * 3.1 + 1) * .3) * amp; AIM.by = c[1] + (Math.cos(T * 1.1) * .6 + Math.sin(T * 2.7 + 2) * .4) * amp;
   const wr = AIM.r * .85, ws = 1.4 + (1 - sk) * 1.6;
   AIM.sx = AIM.bx + (Math.sin(T * ws * 1.7) * .6 + Math.sin(T * ws * 2.9 + 4) * .4) * wr; AIM.sy = AIM.by + (Math.cos(T * ws * 1.3 + 1) * .6 + Math.sin(T * ws * 3.7) * .4) * wr;
@@ -6045,6 +6057,12 @@ function alAim(dt) { const p = player, wp = WEAP[p.weapon];
   const m = [p.x, p.y, p.z + (p.stance === 'stand' ? 1.42 : p.stance === 'crouch' ? 1.0 : .35)], hd = Math.hypot(AL.pt[0] - p.x, AL.pt[1] - p.y), pitch = Math.atan2(AL.pt[2] - m[2], Math.max(.3, hd)) * 180 / Math.PI;
   let bi = 0, bd = 1e9; AIM_P.forEach((a, i) => { if (Math.abs(a - pitch) < bd) { bd = Math.abs(a - pitch); bi = i; } }); p.aimLvl = bi; p.aimPitch = pitch;
   if (p.aim) p.face = Math.atan2(AL.pt[1] - p.y, AL.pt[0] - p.x); }
+function alPoleXY(z, h) {   // where the pole stands on a locked zombie for tier height h: above its bone nearest that height (a hunched zombie's head is ahead of its feet); lying / crawling = middle of the body
+  const J = jointsOf(z); if (!J) return [z.x, z.y]; const z0 = z.z || 0;
+  if (LOWZ(z)) { const ks = ['h', 'c', 'p', 'kl', 'kr'].filter(k => J[k]); return [ks.reduce((a, k) => a + J[k][0], 0) / ks.length, ks.reduce((a, k) => a + J[k][1], 0) / ks.length]; }
+  let best = null; for (const k of ['h', 'c', 'p', 'kl', 'kr']) if (J[k]) { const d = Math.abs(J[k][2] - z0 - h); if (!best || d < best.d) best = { d, k }; }
+  const pick = J[best.k]; return best.k === 'p' && J.c ? [(pick[0] + J.c[0]) / 2, (pick[1] + J.c[1]) / 2] : [pick[0], pick[1]]; }
+function alClamp(sx, sy) { const dx = sx - AIM.bx, dy = sy - AIM.by, d = Math.hypot(dx, dy), R = AIM.r * .97; return d <= R ? [sx, sy] : [AIM.bx + dx / d * R, AIM.by + dy / d * R]; }
 function alHud() { const p = player; if (!p || p.dead || !AL.pt) return; const aim = p.aim && !p.grab, melee = WEAP[p.weapon].melee && !p.stoneMode;
   const m = aim ? muzzle() : muzzleEst(), A = P(...m), E = P(...AL.pt); g.save(); g.lineCap = 'round';
   // white line from the muzzle to the tier point (red past anything that would take the bullet first, 05 ข3)
@@ -6054,13 +6072,13 @@ function alHud() { const p = player; if (!p || p.dead || !AL.pt) return; const a
   if (mid !== E) { g.strokeStyle = 'rgba(255,90,78,.85)'; g.beginPath(); g.moveTo(mid[0], mid[1]); g.lineTo(E[0], E[1]); g.stroke(); g.fillStyle = '#ff5a4e'; g.fillRect(mid[0] - 3, mid[1] - 3, 6, 6); }
   if (aim) {
     // dashed pole standing at the target, 3 tiers: high / mid / low
-    const G = AL.G, z0 = AL.z ? AL.z.z : p.z, top = AL.hx ? Math.max(AL.hx[0][2] + .25, z0 + .6) : z0 + 1.95, B0 = P(G[0], G[1], z0), B1 = P(G[0], G[1], top);
+    const G = AL.G, z0 = AL.z ? AL.z.z : p.z, top = z0 + 1.95, B0 = P(G[0], G[1], z0), B1 = P(G[0], G[1], top);
     g.setLineDash([5, 5]); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(B0[0], B0[1]); g.lineTo(B1[0], B1[1]); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(B0[0], B0[1]); g.lineTo(B1[0], B1[1]); g.stroke(); g.setLineDash([]);
     g.font = '600 12px system-ui,sans-serif';
-    for (let i = 0; i < 3; i++) { const h = AL.hx ? AL.hx[i][2] : z0 + AL_FIX[i], q = P(G[0], G[1], h), on = i === AL.lvl;
+    for (let i = 0; i < 3; i++) { const h = z0 + AL_FIX[i], q = P(G[0], G[1], h), on = i === AL.lvl;
       g.strokeStyle = on ? AL_COL[i] : 'rgba(255,255,255,.75)'; g.lineWidth = on ? 3 : 2; g.beginPath(); g.moveTo(q[0] - (on ? 10 : 6), q[1]); g.lineTo(q[0] + (on ? 10 : 6), q[1]); g.stroke();
-      const tx = AL_TIER[i] + (on ? ' · ' + AL_PART[i] : ''), tw = g.measureText(tx).width, lx = Math.min(B0[0], B1[0]) - 26 - tw; g.textAlign = 'left';
+      const tx = AL_TIER[i], tw = g.measureText(tx).width, lx = Math.min(B0[0], B1[0]) - 26 - tw; g.textAlign = 'left';
       g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(lx - 4, q[1] - 8, tw + 8, 16); g.fillStyle = on ? AL_COL[i] : 'rgba(230,224,210,.7)'; g.fillText(tx, lx, q[1] + 4);
       if (on) { g.strokeStyle = AL_COL[i]; g.lineWidth = 1; g.beginPath(); g.moveTo(lx + tw + 4, q[1]); g.lineTo(q[0] - 10, q[1]); g.stroke(); } }
     g.textAlign = 'left';
