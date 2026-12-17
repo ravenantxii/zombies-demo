@@ -27,7 +27,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v22 โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v22b โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -4357,7 +4357,7 @@ function buildNav() { NAV = [0, 1, 2].map(lay => { const a = []; for (let gy = 0
   a.push(lay === 2 ? (x > STAIR.x0 && x < STAIR.x1 && y > STAIR.y0 && y < STAIR.y1) : MAP_ID === 'wh' ? zFree(lay, x, y) : free({}, lay, x, y)); } return a; }); }
 function zFree(lay, x, y) { if (!inWorld(lay, x, y)) return false; for (const b of L[lay]) if (b.solid && x + R > b.x0 && x - R < b.x1 && y + R > b.y0 && y - R < b.y1 && !(b.kind === 'door' || b.kind === 'window' || b.kind === 'sill' || (b.kind === 'wall' && b.z0 >= 2.0))) return false; return true; }
 const flowCache = new Map();
-function flow(lay, x, y) {
+function flow(lay, x, y) { if (!(lay >= 0 && lay <= 2)) lay = 0;   // v22b: never index a missing floor
   const [cx, cy] = cellOf(x, y), key = lay + ':' + cx + ':' + cy, c = flowCache.get(key); if (c && performance.now() - c.t < 400) return c.d;
   const N = GW * GH, d = [new Int16Array(N).fill(-1), new Int16Array(N).fill(-1), new Int16Array(N).fill(-1)], q = [];
   const push = (l, gx, gy, v) => { if (gx < 0 || gy < 0 || gx >= GW || gy >= GH) return; const i = gy * GW + gx; if (!NAV[l][i] || d[l][i] >= 0) return; d[l][i] = v; q.push([l, gx, gy]); };
@@ -4796,8 +4796,8 @@ function updateZombies(dt) { const p = player;
     if (z.state === 'hunt' && !p.dead && !p.grab && !z.grabCD && dp < (z.type === 'crawler' ? .9 : .8) && Math.abs(z.z - p.z) < .8 && !p.onTop) { z.state = 'claw'; z.t = 0; continue; }
     if (z.state === 'hunt' && !sees) { z.lost = (z.lost || 0) + dt; if (z.lost > 4) { z.state = 'investigate'; z.giveUp = 8; } }   // follows ~4 s after losing sight, then searches the last seen spot (rule 04 ฉ10)
     let tx, ty, tl, spd;
-    if (z.state === 'hunt') { tx = z.lost ? z.tx : p.x; ty = z.lost ? z.ty : p.y; tl = z.lost ? z.tlay : p.lay; spd = zt.hunt; }
-    else if (z.state === 'investigate') { tx = z.tx; ty = z.ty; tl = z.tlay; spd = zt.inv; z.giveUp -= dt; if (z.giveUp < 0 || Math.hypot(tx - z.x, ty - z.y) < .4 && z.lay === tl) { z.state = 'wander'; } }
+    if (z.state === 'hunt') { tx = z.lost ? z.tx : p.x; ty = z.lost ? z.ty : p.y; tl = z.lost ? (z.tlay ?? z.lay) : p.lay; spd = zt.hunt; }   // v22b freeze fix: a zombie knocked down by a shot gets up hunting without ever seeing you (no tlay) -> flow(undefined) threw and stopped the game loop
+    else if (z.state === 'investigate') { tx = z.tx; ty = z.ty; tl = z.tlay ?? z.lay; spd = zt.inv; z.giveUp -= dt; if (z.giveUp < 0 || Math.hypot(tx - z.x, ty - z.y) < .4 && z.lay === tl) { z.state = 'wander'; } }
     else { z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = rnd(3, 7); z.tx = z.x + rnd(-1.5, 1.5); z.ty = z.y + rnd(-1.5, 1.5); if (!free(z, z.lay, z.tx, z.ty)) { z.tx = z.x; z.ty = z.y; } } tx = z.tx; ty = z.ty; tl = z.lay; spd = zt.wander; }
     if (z.slow) spd *= .5;   // v16: no runners (07 ก1): a fast zombie only walks faster
     let gx = tx, gy = ty;
@@ -5296,7 +5296,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); (kind === 'p' 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v22 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v22b three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5615,6 +5615,10 @@ window.__CHECK_AT = (x, y, o) => chkAt(x, y, o || {});
 
 let last = performance.now(), running = false;
 function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(frame); return; }   // tests: loop held, frames drawn on demand
+  requestAnimationFrame(frame);   // v22b: the next frame is booked FIRST, so one script error can never stop the game for good (it used to need a page reload)
+  try { frameBody(now); } catch (e) { FRAME_ERR.n++; if (FRAME_ERR.n < 6) console.error('frame error (game keeps running)', e); FRAME_ERR.last = String(e && e.stack || e); } }
+const FRAME_ERR = { n: 0, last: '' };
+function frameBody(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (running && !ZB.body) { game.t += dt; updatePlayer(dt); updateZombies(dt);
     for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
@@ -5635,7 +5639,7 @@ function frame(now) { if (window.__PAUSE) { last = now; requestAnimationFrame(fr
   const tpx = W / 2 - (pa[0] - PAN[0]) - lx, tpy = H / 2 + YOFF - (pa[1] - PAN[1]) - ly;
   PAN[0] += (tpx - PAN[0]) * k; PAN[1] += (tpy - PAN[1]) * k; PAN[0] = Math.round(PAN[0] / PX) * PX; PAN[1] = Math.round(PAN[1] / PX) * PX;   // pan moves in whole low-res pixels
   cv.style.cursor = running ? 'none' : 'crosshair';
-  render(dt); requestAnimationFrame(frame); }
+  render(dt); }
 // ---------- UI ----------
 const zT = document.getElementById('zT'); zT.checked = ZOMBIES_ON; document.getElementById('pT').checked = PROPS_ON; document.getElementById('gT').checked = GRID_ON;
 const gS = document.getElementById('gS'); gS.innerHTML = GRADES.map((gr, i) => `<option value="${i}">${i + 1}. ${gr.name}</option>`).join(''); gS.value = GRADE; document.body.style.background = GRADES[GRADE].bg; gS.onchange = () => setGrade(+gS.value);
