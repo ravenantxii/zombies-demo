@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v25</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v25c</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
@@ -27,7 +27,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v25 โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v25c โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -83,6 +83,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 </div>
 <p class="keys" style="color:#ffd166">v24: ใช้จริงแล้ว = ผนังอาคารเป็นภาพวาดพิกเซลแปะบนโครง 3D (B) + มุมกล้องไอโซ 45° และระบบแบบ Zomboid ทั้งหมด (ยกเว้นล็อคเป้า) · ทดลอง: เส้นขอบตัวละครคมและเข้ม (แผง Tab)</p>
 <p class="keys" style="color:#9fe870">v25: ปุ่มมือถือกลับมาแล้ว (จอสัมผัสเปิดเอง, ตั้งค่า "ปุ่มมือถือ" ด้านบน): จอยซ้ายล่างวางนิ้วตรงไหนก็ได้ (ดันสุดขอบ = วิ่ง) · ปุ่มเล็งใหญ่ขวาล่าง กดค้างแล้วลากเลื่อนจุดเล็ง ระหว่างเล็งมีปุ่มยิง หรือแตะจอด้วยนิ้วอื่นก็ยิง · ปุ่มใช้ (เปลี่ยนตามที่อยู่) · ผลัก · รีโหลด · ท่ายืน/ย่อ/หมอบ · ไฟฉาย + เมนูเดียวด้านบน · แตะช่องอาวุธล่างกลางเพื่อเปลี่ยนอาวุธ</p>
+<p class="keys">v25c: อยู่นอกอาคาร ผนังที่ขวางระหว่างกล้องกับพื้นที่รอบตัว (6 ม.) ถูกตัดเป็นขอบเตี้ยด้วย</p>
 <p class="keys">v24c: ซ่อนผนังเฉพาะห้องที่ยืนอยู่ (ด้านที่หันเข้ากล้องจริง) + สวิตช์ทดลอง "แสดงผลทีละฉาก" (เปิดอยู่) และระยะดึงดูดซอมบี้ 20 ม.</p>
 <p class="keys">v23c: สวิตช์ทดลอง "เส้นเล็ง + เสาปะ สูง/กลาง/ต่ำ" (ปิดเป็นค่าเริ่มต้น): เส้นขาวจากปากกระบอก · คลิกขวาค้าง = เสาเส้นปะที่จุดเมาส์ ระดับ = ความสูง (สูง ~ระดับหัว กลาง ~ระดับตัว ต่ำ ~ระดับขา/ตัวที่นอน) · ชี้บนตัวซอมบี้ = ล็อกอ่อน ขยับเมาส์นิดเดียวหลุด · Q ค้าง + เลื่อนเมาส์ = เปลี่ยนระดับ · วงใหญ่ = ขอบเขตที่กระสุนตกเสมอ ศูนย์เล็กวิ่งในวง = จุดที่กระสุนไปจริง</p>
 <p class="keys">v22: ระบบทดลองแบบ Zomboid (กล่องด้านบน) · v21: เล็งอิสระจากมุมบนแบบ Zomboid + ช่วยเล็ง (กรอบบอกเป้า + วงบอกส่วนที่จะโดน) · กล้องเอียง 30° · ไม่มีมุมข้ามไหล่แล้ว · ซอมบี้ที่มองไม่เห็นแค่ถูกบัง/มืด ไม่หายไป · กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก</p>
@@ -5274,8 +5275,9 @@ function buildGrid() { const g = new THREE.Group(); g.name = 'grid'; const C1 = 
   for (let x = 0; x <= X1 + .001; x += .5) (x % 1 ? seg2 : seg).push([x, 0, z], [x, Y1, z]); for (let y = 0; y <= Y1 + .001; y += .5) (y % 1 ? seg2 : seg).push([0, y, z], [X1, y, z]);
   g.add(lines(seg, C1, .14), lines(seg2, C1, .08), lines([[1, 0, z], [1, Y1, z], [X1 - 1, 0, z], [X1 - 1, Y1, z]], 0xf2b84b, .7, [.3, .25]));
   const fw = [{ len: X1, pt: (u, h) => [u, Y1 - .006, h] }, { len: Y1, pt: (u, h) => [.006, u, h] }, { len: Y1, pt: (u, h) => [X1 - .006, u, h] }], ws = [], hl = [], r2 = [], a25 = [];
-  for (const F of fw) { for (let u = 0; u <= F.len + .001; u += .5) ws.push(F.pt(u, 0), F.pt(u, HC)); for (let h = .5; h < HC; h += .5) ws.push(F.pt(0, h), F.pt(F.len, h)); hl.push(F.pt(0, HC), F.pt(F.len, HC)); r2.push(F.pt(0, 2), F.pt(F.len, 2)); a25.push(F.pt(0, 2.5), F.pt(F.len, 2.5)); }
-  g.add(lines(ws, C1, .1), lines(hl, C1, .3), lines(r2, 0xff5a4e, .45, [.4, .2]), lines(a25, 0xf2b84b, .4, [.2, .3]));
+  LVL.wallGrid = {};   // v25b: one group per wall (N, W, E) so a wall's grid goes away with the wall when it is cut to a ledge
+  fw.forEach((F, i) => { const ws = [], hl = [], r2 = [], a25 = []; for (let u = 0; u <= F.len + .001; u += .5) ws.push(F.pt(u, 0), F.pt(u, HC)); for (let h = .5; h < HC; h += .5) ws.push(F.pt(0, h), F.pt(F.len, h)); hl.push(F.pt(0, HC), F.pt(F.len, HC)); r2.push(F.pt(0, 2), F.pt(F.len, 2)); a25.push(F.pt(0, 2.5), F.pt(F.len, 2.5));
+    const wg = new THREE.Group(); wg.add(lines(ws, C1, .1), lines(hl, C1, .3), lines(r2, 0xff5a4e, .45, [.4, .2]), lines(a25, 0xf2b84b, .4, [.2, .3])); g.add(wg); LVL.wallGrid[['N', 'W', 'E'][i]] = wg; });
   g.visible = GRID_ON; addTo(0, g); LVL.grid = g; }
 // roof / ceiling: always a shadow caster (lamps hang under it, moonlight only comes in through windows); drawn only in the shoulder view
 function buildCeiling() { const wh = MAP_ID === 'wh', X1 = wh ? WH.w : 4, Y1 = wh ? WH.d : 7, T = .35;
@@ -5462,7 +5464,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v25b three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v25c three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -6199,7 +6201,7 @@ function scnRooms() { return MAP_ID === 'wh' ? [{ n: 'office', x0: 13.5, x1: WH.
 function scnRoomOf(p) { if (p.lay === 2) return null; for (const r of scnRooms()) if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) return r; return null; }
 // sides whose outside face looks at the camera (outward normal against the view direction)
 function scnSides() { const s = {}; for (const [k, nx, ny] of [['S', 0, -1], ['N', 0, 1], ['W', -1, 0], ['E', 1, 0]]) s[k] = nx * CAM.fx + ny * CAM.fy < -.2; return s; }
-function roomCut(b, fl) { if (!tiltOn() || !player || !CUT_KINDS[b.kind]) return false; const r = SCN.room; if (!r || fl !== showFloor(player)) return false;
+function roomCut(b, fl) { if (!tiltOn() || !player || !CUT_KINDS[b.kind]) return false; const r = SCN.room; if (fl !== showFloor(player)) return false; if (!r) return SCN.block.has(b);   // v25b: outside = only the walls standing between the camera and the area around the player
   if (b.z1 - fl * FLR < .5) return false;   // already low
   const c = b.c0 || b, cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, sd = SCN.sides, T = .5, thinY = c.y1 - c.y0 < .6, thinX = c.x1 - c.x0 < .6;
   const inX = cx > r.x0 - T && cx < r.x1 + T, inY = cy > r.y0 - T && cy < r.y1 + T;
@@ -6209,7 +6211,12 @@ function roomCut(b, fl) { if (!tiltOn() || !player || !CUT_KINDS[b.kind]) return
   if (sd.E && thinX && inY && cx < r.x1 + T && cx > r.x1 - .1) return true;
   return SCN.block.has(b); }
 // v24: walls outside the room that still stand between the camera and this room's floor (e.g. the hall's E wall in front of the office) are cut too
-function scnBlockers() { SCN.block.clear(); const r = SCN.room, p = player; if (!r || !tiltOn()) return; const f = showFloor(p), rooms = scnRooms(), pts = [];
+function scnBlockers() { SCN.block.clear(); SCN.pts = []; const r = SCN.room, p = player; if (!tiltOn() || !p) return; const f = showFloor(p), rooms = scnRooms(), pts = SCN.pts;
+  if (!r) {   // v25b (user 2026-12-18 "เดินออกไปนอกอาคารทางทิศเหนือแล้ว แต่กำแพงไม่ซ่อน"): outside there is no room, so the area = the ground around the player (6 m) in the player's own scene
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const x = p.x + i * 1.5, y = p.y + j * 1.5; if (Math.hypot(i, j) * 1.5 > 6.1 || scnOfE({ x, y, lay: p.lay }) !== SCN.cur) continue; pts.push([x, y]); }
+    if (!pts.length) pts.push([p.x, p.y]);
+    for (const b of L[f]) { if (!CUT_KINDS[b.kind] || b.z1 - f * FLR < .5) continue; for (const [x, y] of pts) if (segBox(C.x, C.y, C.z, x, y, f * FLR + 1.0, b, 0)) { SCN.block.add(b); break; } }
+    return; }
   const nx = Math.max(2, Math.ceil((r.x1 - r.x0) / 1.5)), ny = Math.max(2, Math.ceil((r.y1 - r.y0) / 1.5));
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const x = r.x0 + .3 + (r.x1 - r.x0 - .6) * i / nx, y = r.y0 + .3 + (r.y1 - r.y0 - .6) * j / ny; const rr = scnRoomOf({ x, y, lay: 0 }); if (rr && rr.n === r.n) pts.push([x, y]); }
   for (const b of L[f]) { if (!CUT_KINDS[b.kind] || b.z1 - f * FLR < .5) continue; const c = b.c0 || b; if (c.x0 > r.x0 && c.x1 < r.x1 && c.y0 > r.y0 && c.y1 < r.y1) continue;
@@ -6230,14 +6237,20 @@ function scnZVis(z) { if (!scnOn() || !player) return true; if (scnOfE(z) === SC
 // per frame, before the wall loop
 function scnUpdate() { const p = player; if (!p) return; SCN.room = scnRoomOf(p); SCN.sides = scnSides(); scnBlockers(); SCN.cur = scnOfE(p); SCN.peek = scnOn() ? scnPeek() : 1; }
 // per frame, after the wall loop: hide the meshes of the other scene (lights and the grid are never touched: a light count change recompiles every shader)
-function scnHide() { if (SCN.ver !== LVL.ver) { SCN.ver = LVL.ver; for (const fg of LVL.floors) for (const c of fg.children) delete c.userData.scn; }
+function scnHide() { scnGrid(); if (SCN.ver !== LVL.ver) { SCN.ver = LVL.ver; for (const fg of LVL.floors) for (const c of fg.children) { delete c.userData.scn; delete c.userData.bb; } }
   SCN.managed.clear(); for (const fl of [0, 1]) for (const b of L[fl]) if (b._r) { if (b._r.mesh) SCN.managed.add(b._r.mesh); if (b._r.cut) SCN.managed.add(b._r.cut); }
   const show = !scnOn() || SCN.peek, cur = SCN.cur, bb = new THREE.Box3();
   for (const fg of LVL.floors) for (const c of fg.children) { if (c.isLight || c === LVL.grid || c.name === 'grid') continue;
     let t = c.userData.scn; if (!t) { bb.setFromObject(c); t = c.userData.scn = bb.isEmpty() ? 'both' : scnOfBox(bb.min.x, bb.min.y, bb.max.x, bb.max.y); }
-    const want = show || t === 'both' || t === cur;
+    let want = show || t === 'both' || t === cur;
+    if (want && t !== 'both' && t !== cur && SCN.pts && SCN.pts.length) { const B3 = c.userData.bb || (c.userData.bb = (() => { bb.setFromObject(c); return { x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z }; })());   // v25b: a thing of the other scene that stands in front of the area around us is not drawn (it was painted black over the yard)
+      if (B3.z1 > .5) for (const [x, y] of SCN.pts) if (segBox(C.x, C.y, C.z, x, y, showFloor(player) * FLR + 1.0, B3, 0)) { want = false; break; } }
     if (!want) { if (c.visible) { c.visible = false; c.userData.scnHid = 1; } }
     else if (c.userData.scnHid) { c.userData.scnHid = 0; if (!SCN.managed.has(c)) c.visible = true; } } }
+// v25b: the wall grid of an outer wall disappears while that wall is cut (it floated over the yard)
+function scnGrid() { const G = LVL.wallGrid; if (!G || !player) return; const X1 = scnRect().x1, Y1 = scnRect().y1, cut = { N: 0, W: 0, E: 0 }, f = showFloor(player);
+  if (f === 0) for (const b of L[0]) { if (!roomCut(b, 0)) continue; const c = b.c0 || b; if (c.y1 - c.y0 < .6 && Math.abs(c.y0 - Y1) < .5) cut.N = 1; if (c.x1 - c.x0 < .6) { if (Math.abs(c.x1) < .5) cut.W = 1; if (Math.abs(c.x0 - X1) < .5) cut.E = 1; } }
+  for (const k of ['N', 'W', 'E']) G[k].visible = !cut[k]; }
 // post-pass mask: paint the other scene black where the eye does not see it (keeps what shows through openings)
 function scnMask(U) { if (!scnOn() || !player) { U.scnM.value = 0; return; } const r = scnRect();
   if (SCN.cur === 'in') { U.scnM.value = 1; U.scnR.value.set(r.x0 - .45, r.y0 - .45, r.x1 + .45, r.y1 + .45); }   // inside: hide beyond the outer walls
