@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v24c</title>
+<title>เดโม 3D จริง (three.js) · โกดังทดสอบ v25</title>
 <meta name="claude:search" content="Playable top-down 3/4 zombie survival test: a real-size dark warehouse with a fenced yard, rendered as pixel art, where a low-poly 3D survivor aims with two sway circles, shoots pistol, shotgun or AK, swings a bat, crouches, crawls, climbs pallets and opens doors. Slow walkers, a few faster walkers and crawlers bang on doors and break in through windows. Plays in forced fullscreen with the mouse locked to the game. A two-floor shophouse map is also selectable.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 /* VOICE grim, quiet survival horror at night
    IDEA a dollhouse cut-away of a shophouse floating in black
@@ -27,7 +27,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v24c โกดังทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v25 โกดังทดสอบ</h1>
 <p>เอนจิน 3D จริง: ความลึก แสง และเงาจริงจาก GPU · ตัวละครและซอมบี้เป็นโมเดล 3D เคลื่อนไหวสด (ไม่อบเป็นภาพ) · ระบบเล่นจาก v16 ครบ + ระบบตรวจบัคฉากอัตโนมัติ (ปุ่มด้านล่าง / F9) · เปิดด้วย Chrome</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px">
 <div>
@@ -82,6 +82,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <p class="keys" style="margin:4px 0 0">Alt ค้าง = วิ่งเร็ว (ต้องเปิดสตามินา) · ลูกกลิ้งเมาส์ = ซูม · K = หน้าร่างกาย/แผล (เวลาหยุด) · B = พันแผลที่เลือดออกมากสุด · R = แก้ปืนติด</p>
 </div>
 <p class="keys" style="color:#ffd166">v24: ใช้จริงแล้ว = ผนังอาคารเป็นภาพวาดพิกเซลแปะบนโครง 3D (B) + มุมกล้องไอโซ 45° และระบบแบบ Zomboid ทั้งหมด (ยกเว้นล็อคเป้า) · ทดลอง: เส้นขอบตัวละครคมและเข้ม (แผง Tab)</p>
+<p class="keys" style="color:#9fe870">v25: ปุ่มมือถือกลับมาแล้ว (จอสัมผัสเปิดเอง, ตั้งค่า "ปุ่มมือถือ" ด้านบน): จอยซ้ายล่างวางนิ้วตรงไหนก็ได้ (ดันสุดขอบ = วิ่ง) · ปุ่มเล็งใหญ่ขวาล่าง กดค้างแล้วลากเลื่อนจุดเล็ง ระหว่างเล็งมีปุ่มยิง หรือแตะจอด้วยนิ้วอื่นก็ยิง · ปุ่มใช้ (เปลี่ยนตามที่อยู่) · ผลัก · รีโหลด · ท่ายืน/ย่อ/หมอบ · ไฟฉาย + เมนูเดียวด้านบน · แตะช่องอาวุธล่างกลางเพื่อเปลี่ยนอาวุธ</p>
 <p class="keys">v24c: ซ่อนผนังเฉพาะห้องที่ยืนอยู่ (ด้านที่หันเข้ากล้องจริง) + สวิตช์ทดลอง "แสดงผลทีละฉาก" (เปิดอยู่) และระยะดึงดูดซอมบี้ 20 ม.</p>
 <p class="keys">v23c: สวิตช์ทดลอง "เส้นเล็ง + เสาปะ สูง/กลาง/ต่ำ" (ปิดเป็นค่าเริ่มต้น): เส้นขาวจากปากกระบอก · คลิกขวาค้าง = เสาเส้นปะที่จุดเมาส์ ระดับ = ความสูง (สูง ~ระดับหัว กลาง ~ระดับตัว ต่ำ ~ระดับขา/ตัวที่นอน) · ชี้บนตัวซอมบี้ = ล็อกอ่อน ขยับเมาส์นิดเดียวหลุด · Q ค้าง + เลื่อนเมาส์ = เปลี่ยนระดับ · วงใหญ่ = ขอบเขตที่กระสุนตกเสมอ ศูนย์เล็กวิ่งในวง = จุดที่กระสุนไปจริง</p>
 <p class="keys">v22: ระบบทดลองแบบ Zomboid (กล่องด้านบน) · v21: เล็งอิสระจากมุมบนแบบ Zomboid + ช่วยเล็ง (กรอบบอกเป้า + วงบอกส่วนที่จะโดน) · กล้องเอียง 30° · ไม่มีมุมข้ามไหล่แล้ว · ซอมบี้ที่มองไม่เห็นแค่ถูกบัง/มืด ไม่หายไป · กระสุนสำรองไม่จำกัด แต่ต้องกด R เปลี่ยนแม็ก</p>
@@ -4589,6 +4590,9 @@ function updateAim(dt) { const p = player, wp = WEAP[p.weapon];
   const tt = shotAt(AIM.sx, AIM.sy); AIM.shot = tt; const m = [p.x, p.y, p.z + (p.stance === 'stand' ? 1.42 : p.stance === 'crouch' ? 1.0 : .35)], hd = Math.hypot(tt.pt[0] - p.x, tt.pt[1] - p.y), pitch = Math.atan2(tt.pt[2] - m[2], Math.max(.3, hd)) * 180 / Math.PI;
   let bi = 0, bd = 1e9; AIM_P.forEach((a, i) => { if (Math.abs(a - pitch) < bd) { bd = Math.abs(a - pitch); bi = i; } }); p.aimLvl = bi; p.aimPitch = pitch;
   if (p.aim) p.face = Math.atan2(tt.pt[1] - p.y, tt.pt[0] - p.x); }
+// v25 mobile touch controls (touch.js): TC = the left stick (analog, -1..1, W = +my) + push to the edge = run
+const TC = { on: 0, mx: 0, my: 0, run: 0 };
+function moveAxes() { if (TC.mx || TC.my) return [TC.mx, TC.my]; return [(keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)]; }
 function updatePlayer(dt) {
   const p = player; p.swayT += dt; p.recoil = Math.max(0, p.recoil - dt * 2.2); p.cd -= dt; p.lastMove += dt; p._sideMsg = Math.max(0, p._sideMsg - dt); p.footHurt = Math.max(0, p.footHurt - dt);
   // fear + heart (HUD ECG, wider sway)
@@ -4624,16 +4628,16 @@ function updatePlayer(dt) {
   if (p.aim && p.torchT > 0 && WEAP[p.weapon].gun) { p.torchT = 0; say('ดับคบไฟเพื่อจับปืนสองมือ', 1.6); }
   if (p.aim) { p.focus = Math.min(1, p.focus + dt * 1.25); p.moving = 0;
     if (!p.onTop && p.stance !== 'prone') {   // v20 STANDARD (user 2026-12-15 "การเดินขณะเล็งผ่าน เอาเข้าระบบจริง", rule 07 ข1): slow walk while aiming, facing stays on the aim, no running
-      let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      let [mx, my] = moveAxes();
       if (mx || my) { const Y = tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = p.stance === 'crouch' ? .45 : .7;
         move(p, wx / l * sp * dt, wy / l * sp * dt); p.walk += dt * sp * 4.2; p.lastMove = 0; p.aimMove = sp; p.aimDir = Math.atan2(wy, wx); } else p.aimMove = 0; } else p.aimMove = 0;   // v24b: aimDir = where the legs walk (r3 legLayer)
     if (p.stoneMode) { if (pressed.Fire) throwStone(); }
     else if (WEAP[p.weapon].melee) { if (pressed.Fire && p.cd <= 0) { startAct('swing', zbSwingDur(.75)); zbUse(.07); } }
     else if (pressed.Fire || (mouse.l && WEAP[p.weapon].auto)) fire(); }
   else { p.focus = 0; if (pressed.Fire) say('ต้องเล็งก่อนโจมตี (คลิกขวาค้าง)', 1.6);
-    let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), my = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    let [mx, my] = moveAxes();
     if (tiltOn() && (mx || my)) { const Y = tiltRad(), wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y); mx = wx; my = wy; }   // v20 tilted view: W = up on screen
-    if (mx || my) { const l = Math.hypot(mx, my), run = (keys.ShiftLeft || keys.ShiftRight || OPT.zStam && (keys.AltLeft || keys.AltRight)) && p.stance === 'stand' && !p.onTop, sp = zbSpeed((p.stance === 'prone' ? .35 : p.stance === 'crouch' ? .8 : run ? 3.0 : 1.4) * (p.footHurt > 0 ? .6 : 1), run);
+    if (mx || my) { const l = Math.hypot(mx, my), run = (keys.ShiftLeft || keys.ShiftRight || TC.run || OPT.zStam && (keys.AltLeft || keys.AltRight)) && p.stance === 'stand' && !p.onTop, sp = zbSpeed((p.stance === 'prone' ? .35 : p.stance === 'crouch' ? .8 : run ? 3.0 : 1.4) * (p.footHurt > 0 ? .6 : 1), run);
       p.face = Math.atan2(my, mx); const ox = p.x, oy = p.y; if (p.onTop) moveTop(mx / l * sp * dt, my / l * sp * dt); else move(p, mx / l * sp * dt, my / l * sp * dt); p.walk += dt * sp * 4.2; p.moving = sp; p.lastMove = 0;
       p.stepT -= dt * sp; if (p.stepT < 0) { p.stepT = 1.05; const gl = onShards(p); if (p.stance !== 'prone' && p.stance !== 'crouch') { sfx(gl ? 'stepGlass' : (p.lay === 0 && !inside(p.x, p.y)) ? 'stepRoad' : 'stepWood', sp > 2 ? .5 : .3); if (sp > 2) noise(p, sp > 3.5 ? 8 : 5); } }
       // glass shards on the floor (07 ฉ9): running = high chance, walking = low, crouch/prone = never
@@ -4647,7 +4651,7 @@ function updateAct(dt) { const p = player, a = p.act; a.t += dt; const k = clamp
   if (a.name === 'shove' && !a.hit && a.t > .16) { a.hit = 1; doShove(); }
   if (a.name === 'throw' && !a.hit && a.t > .55) { a.hit = 1; launchStone(a.tx, a.ty); }
   if (a.name === 'vault' || a.name === 'jump' || a.name === 'climb') { const e = k < .15 ? 0 : (k - .15) / .85, s = Math.min(1, e); p.x = a.x0 + (a.x1 - a.x0) * s; p.y = a.y0 + (a.y1 - a.y0) * s; p.z = a.z0 + (a.z1 - a.z0) * (a.name === 'jump' ? s * s : Math.min(1, s * 1.4)); }
-  if (a.name === 'search') { const c = a.pr.search; if (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || pressed.KeyQ || mouse.r) { say('หยุดค้น (ค้นได้ ' + Math.round(c.prog * 100) + '%)', 1.4); p.act = null; return; }
+  if (a.name === 'search') { const c = a.pr.search; if (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || TC.mx || TC.my || pressed.KeyQ || mouse.r) { say('หยุดค้น (ค้นได้ ' + Math.round(c.prog * 100) + '%)', 1.4); p.act = null; return; }
     // v16: the search minigame is back (testroom updateSearch): the gauge fills by itself (slow, quiet); Space/E while [ ] is on the white zone = faster, a miss = loud clang
     c.prog += dt / (c.time || 6); if (a.cur === undefined) Object.assign(a, { cur: -1, dir: 1, cd: 0, flashT: 0, rT: .6 });
     a.cur += a.dir * dt * 1.7; if (a.cur > 1) { a.cur = 1; a.dir = -1; } if (a.cur < -1) { a.cur = -1; a.dir = 1; }
@@ -4992,6 +4996,7 @@ function hud(f) { const p = player, wp = WEAP[p.weapon], wh = MAP_ID === 'wh';
 function drawAimHud() { const p = player; if (!running && !p) return;
   if (OPT.aLine && running) { alHud(); return; }   // v22c trial
   const cx = AIM.x, cy = AIM.y;
+  if (TC.on && !p.aim) return;   // v25 touch: no mouse pointer to show
   if (!p.aim || p.grab || p.dead) {   // plain pointer (the OS cursor is hidden while playing)
     g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx - 2, cy); g.moveTo(cx + 2, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy - 2); g.moveTo(cx, cy + 2); g.lineTo(cx, cy + 7); g.stroke(); return; }
   const melee = WEAP[p.weapon].melee && !p.stoneMode, onZ = AIM.shot && AIM.shot.z, col = onZ ? (AIM.shot.part === 'head' ? '#ff5a4e' : '#7fe08a') : 'rgba(255,255,255,.85)';
@@ -6231,6 +6236,174 @@ function scnHide() { if (SCN.ver !== LVL.ver) { SCN.ver = LVL.ver; for (const fg
 function scnMask(U) { if (!scnOn() || !player) { U.scnM.value = 0; return; } const r = scnRect();
   if (SCN.cur === 'in') { U.scnM.value = 1; U.scnR.value.set(r.x0 - .45, r.y0 - .45, r.x1 + .45, r.y1 + .45); }   // inside: hide beyond the outer walls
   else { U.scnM.value = 2; U.scnR.value.set(r.x0 + .02, r.y0 + .02, r.x1 - .02, r.y1 - .02); } }               // outside: hide the inside (walls stay)
+
+// ======================================================================
+//  v25 MOBILE TOUCH CONTROLS (user 2026-12-18: "bring the phone buttons back, don't let the functions overflow the play window")
+//  GDD 9.2 / rule 08 ช: landscape full screen, floating stick bottom-left, big aim button bottom-right, ONE context button,
+//  see-through buttons that hide themselves when they can't be used. Everything sits inside the game picture (canvas rect).
+//    left   : floating stick (touch anywhere in the lower-left = stick there; push to the edge = run) + one stance button
+//    right  : big AIM stick (hold = aim, drag = move the aim point; while held: FIRE appears, any other finger on the picture fires too)
+//             USE (context: pick up / door / search / switch / climb / stand up), PUSH (shove / stomp / door / struggle), RELOAD (guns only)
+//    top    : flashlight + one menu (bag, body, bandage, stone, shout, torch, zoom, settings, full screen, sound)
+//    weapons: tap the weapon slots already drawn on the HUD (bottom centre)
+//  Desktop keeps mouse + keyboard; Tab panel "ปุ่มมือถือ": auto (touch screens) / on / off.
+// ======================================================================
+(function touchUI() {
+  const css = document.createElement('style'); css.textContent = `
+#tc{position:fixed;z-index:4;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:none}
+body.touch #tc{display:block} body.touch #tc.off{display:none}
+#tc .tb{position:absolute;box-sizing:border-box;border-radius:50%;border:2px solid rgba(230,224,210,.55);background:rgba(16,18,19,.38);color:#efe9da;
+  font:600 14px/1.1 system-ui,"Noto Sans Thai",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:.62;transition:opacity .25s;padding:0;pointer-events:auto}
+#tc .tb.on{opacity:.95;background:rgba(201,162,74,.45)} #tc .tb.hot{border-color:#ffd166;color:#ffd166;opacity:.85} #tc .tb.sel{background:rgba(201,162,74,.6);color:#1a1408}
+#tc .tb.gone{display:none} #tc .tb.sm{font-size:13px} #tc .tb .knob{display:none} #tc .tb.on .knob{display:block} #tc .tb.dim{opacity:.3}
+#tc .tb small{display:block;font-size:10px;font-weight:400;opacity:.8}
+#tc .stick{position:absolute;border-radius:50%;border:2px solid rgba(230,224,210,.35);background:rgba(16,18,19,.22);pointer-events:none;opacity:.55;transition:opacity .2s}
+#tc .stick.on{opacity:.9} #tc .knob{position:absolute;left:50%;top:50%;border-radius:50%;background:rgba(230,224,210,.55);transform:translate(-50%,-50%)}
+#tc .menu{position:absolute;display:none;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;border-radius:10px;background:rgba(14,16,17,.94);border:1px solid #3a4246;pointer-events:auto}
+#tc .menu.open{display:grid} #tc .menu button{font:600 13px/1.2 system-ui,"Noto Sans Thai",sans-serif;min-height:44px;min-width:44px;border-radius:8px;border:1px solid #3a4246;background:#1d2224;color:#e6e0d2;padding:4px 6px}
+#tcRot{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;background:#000;color:#efe9da;font:600 18px system-ui,"Noto Sans Thai",sans-serif;text-align:center}
+@media (orientation:portrait){ body.touch.playing #tcRot{display:flex} }
+body.touch #ver{display:none}`; document.head.appendChild(css);
+  const root = document.createElement('div'); root.id = 'tc'; document.body.appendChild(root);
+  const rot = document.createElement('div'); rot.id = 'tcRot'; rot.innerHTML = '⟳<br>หมุนโทรศัพท์เป็นแนวนอน<br><small style="font-weight:400">เกมเล่นแนวนอนเต็มจอ</small>'; document.body.appendChild(rot);
+  const el = (tag, cls, html, parent = root) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; parent.appendChild(e); return e; };
+  const tapKey = code => { pressed[code] = 1; };
+  const holdKey = (code, on) => { if (on && !keys[code]) pressed[code] = 1; keys[code] = on ? 1 : 0; };
+  const cvs = () => W / root.getBoundingClientRect().width;   // CSS px -> canvas px
+  let lastTouch = 0; const poke = () => { lastTouch = performance.now(); };
+  function press(b, onDown, onUp, onMove) {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b._id = e.pointerId; b.classList.add('on'); ensureAudio(); poke(); onDown && onDown(e); });
+    b.addEventListener('pointermove', e => { if (b._id === e.pointerId && onMove) { e.preventDefault(); onMove(e); } });
+    const end = e => { if (b._id !== e.pointerId) return; e.preventDefault(); b._id = undefined; b.classList.remove('on'); onUp && onUp(e); };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  // ---------------- left: floating move stick ----------------
+  const mv = el('div', 'stick'), mvK = el('div', 'knob', '', mv); let ms = null;
+  function mvMove(e) { if (!ms) return; const R = ms.R; let dx = e.clientX - ms.cx, dy = e.clientY - ms.cy; const L = Math.hypot(dx, dy); if (L > R) { dx *= R / L; dy *= R / L; }
+    mvK.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`; const k = Math.min(1, L / R);
+    if (L < R * .18) { TC.mx = TC.my = 0; TC.run = 0; return; } TC.mx = dx / Math.max(L, 1) * k; TC.my = -dy / Math.max(L, 1) * k; TC.run = L > R * 1.05 ? 1 : 0; }
+  function mvEnd() { ms = null; TC.mx = TC.my = 0; TC.run = 0; mvK.style.transform = ''; mv.classList.remove('on'); placeMv(); }
+
+  // ---------------- right: aim stick, fire, use, push, reload ----------------
+  const bAim = el('div', 'tb big', 'เล็ง<small>กดค้าง·ลาก</small>'), aimK = el('div', 'knob', '', bAim);
+  let aim = null, aimOff = null;   // aimOff = aim point relative to the player on screen (canvas px), kept between presses
+  const pScr = () => { const p = player; return P(p.x, p.y, p.z + (p.stance === 'stand' ? 1.1 : p.stance === 'crouch' ? .8 : .3)); };
+  press(bAim, e => { const p = player; if (p.grab) { tapKey('KeyF'); return; }
+    if (!aimOff) { const a = pScr(), b = P(p.x + Math.cos(p.face) * 3, p.y + Math.sin(p.face) * 3, p.z + 1.1); aimOff = [b[0] - a[0], b[1] - a[1]]; }
+    else { const L = Math.hypot(...aimOff), a = pScr(), b = P(p.x + Math.cos(p.face), p.y + Math.sin(p.face), p.z + 1.1), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d) || 1; aimOff = [d[0] / l * L, d[1] / l * L]; }   // start where you face, at the last distance
+    aim = { x: e.clientX, y: e.clientY, o: aimOff.slice() }; mouse.r = 1; aimTick(); },
+  () => { aim = null; mouse.r = 0; mouse.l = 0; aimK.style.transform = ''; },
+  e => { if (!aim) return; const k = cvs() * 2.2, R = bAim.offsetWidth * .45; aimOff = [aim.o[0] + (e.clientX - aim.x) * k, aim.o[1] + (e.clientY - aim.y) * k];
+    const L = Math.hypot(aimOff[0], aimOff[1]); if (L < 40) { const s = 40 / Math.max(L, 1); aimOff[0] *= s; aimOff[1] *= s; }
+    let dx = e.clientX - aim.x, dy = e.clientY - aim.y; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } aimK.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`; });
+  function aimTick() { if (!aim || !player) return; const a = pScr(); mouse.x = clamp(a[0] + aimOff[0], 4, W - 4); mouse.y = clamp(a[1] + aimOff[1], 4, H - 4); }
+  const fireDown = () => { if (!player.aim) return; mouse.l = 1; pressed.Fire = 1; }, fireUp = () => { mouse.l = 0; };
+  const bFire = el('div', 'tb md', 'ยิง'); press(bFire, fireDown, fireUp);
+  const bUse = el('div', 'tb md', 'ใช้'); let useCode = null;
+  press(bUse, () => { useCode = useCtx()[1]; holdKey(useCode, 1); }, () => { if (useCode) holdKey(useCode, 0); useCode = null; });
+  const bPush = el('div', 'tb sm', 'ผลัก'); press(bPush, () => tapKey('KeyF'));
+  const bRel = el('div', 'tb sm', 'รีโหลด'); press(bRel, () => tapKey('KeyR'));
+  // ---------------- left: stance (stand -> crouch -> prone -> stand) ----------------
+  const bSt = el('div', 'tb sm', 'ยืน'); press(bSt, () => { const p = player; if (p.onTop) return; if (p.stance === 'stand') tapKey('KeyC'); else tapKey('KeyZ'); });
+  // ---------------- top: flashlight + one menu ----------------
+  const bLight = el('div', 'tb xs', 'ไฟ'); press(bLight, () => tapKey('KeyT'));
+  const bMenu = el('div', 'tb xs', '☰'); const menu = el('div', 'menu');
+  let menuRun = false; const menuOpen = () => menu.classList.contains('open');
+  function menuToggle(on) { if (on === undefined) on = !menuOpen(); if (on === menuOpen()) return; menu.classList.toggle('open', on);
+    if (on) { menuRun = running; running = false; } else if (menuRun && $('card').classList.contains('hide') && $('bag').classList.contains('hide')) { running = true; last = performance.now(); } }
+  press(bMenu, () => menuToggle());
+  const zoom = d => { OPT.camDist = clamp((OPT.camDist || 11.5) + d, 6, 24); $('cdS').value = OPT.camDist; $('cdV').textContent = OPT.camDist; saveOpt(); };
+  const goFull = () => { try { const de = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (de.requestFullscreen) de.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } }).catch(() => { }); } catch (_) { } };
+  const mSnd = [];
+  for (const [t, fn] of [['กระเป๋า', () => { menuToggle(false); toggleBag(); }], ['ร่างกาย/แผล', () => { menuToggle(false); if (OPT.zWound) ZB.body = !ZB.body; else say('ต้องเปิดระบบแผล (ตั้งค่า)', 1.6); }],
+    ['พันแผล', () => { menuToggle(false); tapKey('KeyB'); }], ['ปาหิน', () => { menuToggle(false); tapKey('KeyX'); }],
+    ['ตะโกนล่อ', () => { menuToggle(false); tapKey('KeyV'); }], ['คบไฟ', () => { menuToggle(false); tapKey('KeyY'); }],
+    ['ซูมเข้า', () => zoom(-1.5)], ['ซูมออก', () => zoom(1.5)],
+    ['ตั้งค่า', () => { menuToggle(false); togglePanel(); }], ['เต็มจอ', () => goFull()],
+    ['เสียง', () => { muted = !muted; if (master) master.gain.value = muted ? 0 : .55; say(muted ? 'ปิดเสียง' : 'เปิดเสียง', 1.2); }], ['ปิดเมนู', () => menuToggle(false)]]) {
+    const b = el('button', '', t, menu); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); mSnd.push(b); }
+
+  // ---------------- the picture itself: stick zone (lower left), weapon slots (HUD), extra finger = fire while aiming ----------------
+  const pad = new Map();
+  root.addEventListener('pointerdown', e => { if (e.target !== root) return; e.preventDefault(); ensureAudio(); poke(); if (menuOpen()) { menuToggle(false); return; }
+    const r = root.getBoundingClientRect(), cx = (e.clientX - r.left) * cvs(), cy = (e.clientY - r.top) * cvs();
+    // weapon slots drawn by hud() at the bottom centre: x = W/2 - 232 + i*116, 110 wide, y = H - 88 (hit box made taller for thumbs)
+    if (cy > H - 118 && cy < H - 44) for (let i = 0; i < 4; i++) { const x = W / 2 - 232 + i * 116; if (cx > x - 3 && cx < x + 113) { tapKey('Digit' + (i + 1)); return; } }
+    if (aim || player.aim) { pad.set(e.pointerId, 'fire'); fireDown(); return; }
+    if (!ms && cx < W * .45 && cy > H * .3) { try { root.setPointerCapture(e.pointerId); } catch (_) { } const R = mv.offsetWidth / 2; ms = { id: e.pointerId, cx: e.clientX, cy: e.clientY, R };
+      mv.style.left = (e.clientX - r.left - R) + 'px'; mv.style.top = (e.clientY - r.top - R) + 'px'; mv.classList.add('on'); pad.set(e.pointerId, 'stick'); } });
+  root.addEventListener('pointermove', e => { if (ms && ms.id === e.pointerId) { e.preventDefault(); mvMove(e); } });
+  const padEnd = e => { const k = pad.get(e.pointerId); if (!k) return; pad.delete(e.pointerId); if (k === 'stick') mvEnd(); if (k === 'fire') fireUp(); };
+  root.addEventListener('pointerup', padEnd); root.addEventListener('pointercancel', padEnd); root.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------------- context labels (what USE / PUSH will do right here) ----------------
+  function useCtx() { const p = player; if (!p) return ['ใช้', 'KeyE', 0];
+    if (p.act && p.act.name === 'search') return ['กด!', 'KeyE', 1]; if (p.grab) return ['ดิ้น!', 'KeyF', 1];
+    if (pickups.some(it => !it.got && Math.hypot(it.x - p.x, it.y - p.y) < .8)) return ['เก็บ', 'KeyE', 1];
+    if (MAP_ID === 'wh' && Math.hypot(SWITCH_WH.x - p.x, SWITCH_WH.y - p.y) < 1.0) return ['สับไฟ', 'KeyE', 1];
+    const w = WINS.find(w => w.broken && Math.hypot((w.x0 + w.x1) / 2 - p.x, (w.y0 + w.y1) / 2 - p.y) < 1.1); if (w && !w.cleared) return ['เคลียร์<small>กดค้าง</small>', 'KeyE', 1];
+    const d = doorNear(1.0); if (d) return [d.locked ? 'ล็อก' : d.open ? 'ปิด' : 'เปิด', 'KeyE', 1];
+    const f = showFloor(p); for (const pr of PROPS[f]) if (pr.search && !pr.search.done) { const dx = Math.max(pr.x0 - p.x, 0, p.x - pr.x1), dy = Math.max(pr.y0 - p.y, 0, p.y - pr.y1); if (Math.hypot(dx, dy) < .7) return ['ค้น', 'KeyE', 1]; }
+    if (p.stance === 'prone') return ['ลุก', 'Space', 1]; if (p.onTop) return ['ลง', 'Space', 1]; if (w) return ['ปีน', 'Space', 1];
+    if (L[0].some(b => b.kind === 'ladder' && Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.y0 + b.y1) / 2 - p.y) < .7)) return ['ปีน', 'Space', 1];
+    const fx = Math.cos(p.face), fy = Math.sin(p.face); for (const pr of PROPS[f]) { if (pr.H > 1.0) continue; const tx = p.x + fx * .45, ty = p.y + fy * .45; if (tx > pr.x0 - .05 && tx < pr.x1 + .05 && ty > pr.y0 - .05 && ty < pr.y1 + .05) return ['ข้าม', 'Space', 1]; }
+    return ['ใช้', 'KeyE', 0]; }
+  function pushCtx() { const p = player; if (!p) return 'ผลัก'; if (p.grab) return 'ดิ้น!';
+    if (nearestZ(1.25, z => z.state === 'down' || z.state === 'lie' || z.type === 'crawler')) return 'กระทืบ';
+    const d = doorNear(1.0); if (d && !d.locked) return d.open ? 'ปิดประตู' : 'ผลักเปิด'; return 'ผลัก'; }
+
+  // ---------------- layout: everything inside the game picture (the canvas rect), sized from its height ----------------
+  const S = (b, x, y, d) => { b.style.width = b.style.height = d + 'px'; b.style.left = x + 'px'; b.style.top = y + 'px'; };
+  let mvHome = [0, 0];
+  function placeMv() { if (ms) return; mv.style.left = mvHome[0] + 'px'; mv.style.top = mvHome[1] + 'px'; }
+  function layout() { const r = cv.getBoundingClientRect(); Object.assign(root.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const h = r.height, w = r.width, u = clamp(h / 390, .8, 1.5), m = 10 * u;   // u = 1 on a ~390 px tall phone
+    const dA = 112 * u, dM = 62 * u, dS = 50 * u, dX = 44 * u, dStick = 116 * u;
+    S(bAim, w - m - dA, h - m - dA, dA); aimK.style.width = aimK.style.height = dA * .36 + 'px';
+    S(bFire, w - m - dA - dM - 8 * u, h - m - dM - 6 * u, dM);
+    S(bUse, w - m - dA * .5 - dM * .5 - 4 * u, h - m - dA - dM - 10 * u, dM);
+    S(bPush, w - m - dA - dS - 10 * u, h - m - dA - dS * .55 - 12 * u, dS);
+    S(bRel, w - m - dS, h - m - dA - dM - dS - 22 * u, dS);
+    mv.style.width = mv.style.height = dStick + 'px'; mvK.style.width = mvK.style.height = dStick * .4 + 'px'; mvHome = [m + 18 * u, h - m - dStick - 8 * u]; placeMv();
+    S(bSt, m + 6 * u, h - m - dStick - dS - 22 * u, dS);
+    S(bMenu, w / 2 + 6 * u, m * .6, dX); S(bLight, w / 2 - dX - 6 * u, m * .6, dX);
+    Object.assign(menu.style, { left: (w / 2 - 170 * u) + 'px', top: (m + dX + 6 * u) + 'px', width: 340 * u + 'px' }); }
+  addEventListener('resize', () => setTimeout(layout, 50)); addEventListener('orientationchange', () => setTimeout(layout, 250));
+
+  // ---------------- on / off ----------------
+  const isTouch = () => matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+  OPT.touch = OPT.touch || 'auto';
+  function sync() { const on = OPT.touch === 'on' || (OPT.touch === 'auto' && (isTouch() || /[?&]touch=1/.test(location.search))); TC.on = on ? 1 : 0; document.body.classList.toggle('touch', on);
+    if (on) { if (OPT.fs) { TC.fs0 = 1; OPT.fs = 0; } layout(); } else if (TC.fs0) { OPT.fs = 1; TC.fs0 = 0; } }
+  // Tab panel switch, next to the full-screen option
+  const lab = document.createElement('label'); lab.innerHTML = 'ปุ่มมือถือ (v25) <select id="touchS" class="sel"><option value="auto">อัตโนมัติ (จอสัมผัส)</option><option value="on">เปิดเสมอ</option><option value="off">ปิด</option></select>';
+  $('o_fs').parentElement.after(lab); $('touchS').value = OPT.touch; $('touchS').onchange = () => { OPT.touch = $('touchS').value; saveOpt(); sync(); if (!TC.on) document.body.classList.remove('touch'); };
+  sync(); addEventListener('touchstart', () => { if (OPT.touch === 'auto' && !TC.on) sync(); }, { once: true, passive: true });
+  // phone: the start card is long, so a sticky start / continue bar sits at its top
+  const bar = document.createElement('div'); bar.id = 'tcBar'; bar.innerHTML = '<button id="tcGo">เริ่ม</button> <button id="tcCont" style="background:#3a4246;color:#e6e0d2">เล่นต่อ</button> <span class="keys">ตั้งค่าอยู่ด้านล่าง (เลื่อนลง)</span>';
+  const box = $('card').querySelector('.box'); box.insertBefore(bar, box.firstChild);
+  $('tcGo').onclick = () => $('go').click(); $('tcCont').onclick = () => $('cont').click();
+  setInterval(() => { $('tcCont').style.display = $('cont').classList.contains('hide') ? 'none' : ''; $('tcGo').textContent = $('go').textContent; }, 300);
+  css.textContent += '#tcBar{display:none} body.touch #tcBar{display:flex;gap:8px;align-items:center;position:sticky;top:-22px;z-index:2;background:#14181a;padding:6px 0 8px;margin-top:-6px} body.touch .box{font-size:13px}';
+  // start / continue on a phone: full screen + landscape (only a tap may ask for them)
+  for (const id of ['go', 'again', 'cont']) $(id).addEventListener('click', () => { if (TC.on && !document.fullscreenElement) goFull(); setTimeout(layout, 300); });
+
+  // ---------------- every frame: aim point follows the player, labels, auto-hide ----------------
+  (function tick() { requestAnimationFrame(tick); if (!TC.on || !player) return; const p = player, wp = WEAP[p.weapon];
+    const playing = running || menuOpen(); document.body.classList.toggle('playing', playing); root.classList.toggle('off', !playing); if (!playing) return;
+    aimTick();
+    const u = useCtx(); if (bUse._h !== u[0]) { bUse.innerHTML = u[0]; bUse._h = u[0]; } bUse.classList.toggle('hot', !!u[2]); bUse.classList.toggle('dim', !u[2]);
+    const pc = pushCtx(); if (bPush.textContent !== pc) bPush.textContent = pc; bPush.classList.toggle('hot', !!p.grab);
+    const aimLbl = p.grab ? 'ดิ้น!' : (p.stoneMode ? 'ปาหิน' : wp.melee ? 'ง้าง' : 'เล็ง') + '<small>กดค้าง·ลาก</small>'; if (bAim._h !== aimLbl) { bAim.innerHTML = aimLbl; bAim.appendChild(aimK); bAim._h = aimLbl; }
+    const fl = p.stoneMode ? 'ปา' : wp.melee ? 'ตี' : 'ยิง'; if (bFire.textContent !== fl) bFire.textContent = fl; bFire.classList.toggle('gone', !p.aim);
+    bRel.classList.toggle('gone', !(wp.gun && wp.ammo < wp.mag && !p.stoneMode));
+    const st = { stand: 'ยืน', crouch: 'ย่อ', prone: 'หมอบ' }[p.stance]; if (bSt.textContent !== st) bSt.textContent = st; bSt.classList.toggle('sel', p.stance !== 'stand');
+    bLight.classList.toggle('sel', !!p.flash);
+    const idle = performance.now() - lastTouch > 5000; for (const b of [bPush, bSt, bLight, bMenu]) b.classList.toggle('dim', idle && !b.classList.contains('on'));   // see-through, fades when not used
+  })();
+  window.__TC = { TC, layout, sync, useCtx, pushCtx };
+})();
 
 reset(); requestAnimationFrame(frame);
 window.__headScreen = () => { const z = zombies.find(z => z.state !== 'dead'); if (!z) return null; const gj = zGeom(z); return [gj.head[0], gj.head[1]]; };
