@@ -5362,6 +5362,12 @@ async function loadChars() {
   for (const id of ['pistol', 'shotgun', 'rifle_ak', 'bat', 'flashlight', 'torch', 'knife']) CH.weapons[id] = (await parse(await __getAB(id + '.glb'))).scene;
   for (const k in cj.WM) CH.WM[k] = new THREE.Matrix4().fromArray(cj.WM[k]);
   const fixMat = (root, keepTex) => root.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const om = o.material; const ms = (Array.isArray(om) ? om : [om]).map(m => new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color, transparent: !!m.transparent, alphaTest: m.alphaTest || 0 })); o.material = Array.isArray(om) ? ms : ms[0]; });
+  // v25b (user 2026-12-18 "เห็นหัวล้านอยู่เลย"): hair v1 (tools/hair.py) was exported inside-out (every face + normal points into the head).
+  // glTF marked it double-sided, but fixMat makes front-side Lambert, so the whole crown was culled and the bare scalp showed (bald since v17).
+  // Turn the faces and normals the right way out here, so the main view, shadows and the outline mask all see the hair.
+  pg.scene.traverse(o => { if (!o.isMesh || o.name !== 'HAIR' || o.userData.flipped) return; const g = o.geometry, ix = g.index, n = g.attributes.normal;
+    if (ix) for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); } ix && (ix.needsUpdate = true);
+    if (n) { for (let i = 0; i < n.array.length; i++) n.array[i] = -n.array[i]; n.needsUpdate = true; } o.userData.flipped = 1; });
   fixMat(pg.scene); fixMat(zm.scene); fixMat(zf.scene); for (const id in CH.weapons) fixMat(CH.weapons[id]);
   CH.tplP = pg.scene; CH.tplZ = [zm.scene, zf.scene];
   const parseC = j => { const c = THREE.AnimationClip.parse(j); c.userData = j.userData || {}; return c; };
@@ -5456,7 +5462,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v24c three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v25b three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
