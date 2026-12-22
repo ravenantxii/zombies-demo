@@ -4364,7 +4364,8 @@ function inWorld(f, x, y) {
   if (f === 1) return x > R && x < 4 - R && y > R && y < 7 - R;
   return (x > R && x < 4 - R && y > -0.3 && y < 7 - R) || (y > -2.55 && y < -.3 - R && x > -2.9 && x < 6.9) || (y > -.6 && y < .2 && x > 2.0 + R && x < 2.9 - R) || (x > -2.9 && x < -.35 - R && y > -2.55 && y < 7.35 - R);
 }
-function hitBoxes(f, x, y) { for (const b of L[f]) if (b.solid && x + R > b.x0 && x - R < b.x1 && y + R > b.y0 && y - R < b.y1) return b; return null; }
+const touches = (b, x, y) => x + R > b.x0 && x - R < b.x1 && y + R > b.y0 && y - R < b.y1;
+function hitBoxes(f, x, y, e) { for (const b of L[f]) if (b.solid && touches(b, x, y) && !(e && b.kind === 'door' && touches(b, e.x, e.y))) return b; return null; }   // v51: a door never holds a body that is already inside it: you can always step out
 // stair footprint: blocked from the sides on both floors, entered only from its ends in the run direction (rule 03 จ1, จ9)
 const inFootX = x => x + R > STAIR.x0 && x - R < STAIR.x1, onFootY = y => y >= STAIR.y0 && y <= STAIR.y1;
 function stairZ(y) { return clamp((y - STAIR.y0) / (STAIR.y1 - STAIR.y0), 0, 1) * FLR; }
@@ -4372,7 +4373,7 @@ function free(e, lay, x, y) {
   if (lay === 2) return x - R >= STAIR.x0 - .001 && x + R <= STAIR.x1 + .001;
   if (!inWorld(lay, x, y)) return false;
   if (inFootX(x) && onFootY(y)) return false;
-  return !hitBoxes(lay, x, y);
+  return !hitBoxes(lay, x, y, e);
 }
 function move(e, dx, dy) {   // slide per axis, handle stair layer switches (mid-flight floor switch, no fade: rule 03 จ4)
   for (const ax of [0, 1]) {
@@ -4778,19 +4779,26 @@ function loot(pr) { if (RUN.on) return runLoot(pr); const p = player, r = Math.r
   give(['ammo', 'bandage', 'battery', 'stone', 'torch'][(r * 5) | 0]); if (Math.random() < .4) give('ammo'); sfx('pickup'); say('ค้นเจอ: ' + got.join(', '), 3); }
 // ---------- doors (03 ง) ----------
 function doorNear(maxD = 1.0) { const p = player, f = showFloor(p); let best = null, bd = maxD; for (const d of DOORS) { if (d.f !== f || d.broken) continue; const c = d.c0, cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, dd = Math.hypot(cx - p.x, cy - p.y); if (dd < bd) { bd = dd; best = d; } } return best; }
-function setDoor(d, open, byPlayer) { const c = d.c0; if (open === d.open) return;
+// v51 (user 2026-12-22: a door in the base opened by itself, stood in the way and held the player): the leaf always swings away from whoever opens it (who), an open leaf stops nobody, and a door never shuts on a body
+function setDoor(d, open, byPlayer, who = byPlayer ? player : null) { const c = d.c0; if (open === d.open) return;
   if (open) { // swing the leaf 90 deg about its hinge, away from whoever opens it
-    const p = player, w = .05; let side = 1; if (d.ax === 'x') { side = (byPlayer ? (p.y < c.y0 ? 1 : -1) : 1); const yW = d.wspan ? (side > 0 ? d.wspan[1] : d.wspan[0]) : side > 0 ? c.y1 : c.y0; Object.assign(d, { x0: c.x0, x1: c.x0 + w, y0: side > 0 ? yW : yW - .9, y1: side > 0 ? yW + .9 : yW }); }
-    else { side = (byPlayer ? (p.x < c.x0 ? 1 : -1) : 1); const xW = d.wspan ? (side > 0 ? d.wspan[1] : d.wspan[0]) : side > 0 ? c.x1 : c.x0; Object.assign(d, { y0: c.y0, y1: c.y0 + w, x0: side > 0 ? xW : xW - .9, x1: side > 0 ? xW + .9 : xW }); }
-    if (byPlayer) skDoor(d); d.open = 1; d.sight = 0; sfx(d.mat === 'metal' ? 'metalOpen' : 'woodOpen', .7); if (byPlayer) doorFade = .35;   // short RE-style beat when opening (03 ก3)
+    const w = .05; let side = 1; if (d.ax === 'x') { side = who && who.y >= c.y0 ? -1 : 1; const yW = d.wspan ? (side > 0 ? d.wspan[1] : d.wspan[0]) : side > 0 ? c.y1 : c.y0; Object.assign(d, { x0: c.x0, x1: c.x0 + w, y0: side > 0 ? yW : yW - .9, y1: side > 0 ? yW + .9 : yW }); }
+    else { side = who && who.x >= c.x0 ? -1 : 1; const xW = d.wspan ? (side > 0 ? d.wspan[1] : d.wspan[0]) : side > 0 ? c.x1 : c.x0; Object.assign(d, { y0: c.y0, y1: c.y0 + w, x0: side > 0 ? xW : xW - .9, x1: side > 0 ? xW + .9 : xW }); }
+    if (byPlayer) skDoor(d); d.open = 1; d.solid = 0; d.sight = 0; sfx(d.mat === 'metal' ? 'metalOpen' : 'woodOpen', .7); if (byPlayer) doorFade = .35;   // short RE-style beat when opening (03 ก3)
     // a zombie waiting right behind the door lunges out (03 ง1)
     for (const z of zombies) if (z.state !== 'dead' && z.state !== 'lie' && Math.hypot(z.x - (c.x0 + c.x1) / 2, z.y - (c.y0 + c.y1) / 2) < 1.6) { z.state = 'hunt'; z.lost = 0; z.t = 0; sfx('alert', .9); shake = 4; }
-  } else { Object.assign(d, c); d.open = 0; d.sight = d.mat === 'glass' ? 0 : 1; sfx(d.mat === 'metal' ? 'metalClose' : 'woodClose', .7); }
-  buildNav(); flowCache.clear(); }
+  } else { Object.assign(d, c); d.open = 0; d.solid = 1; d.sight = d.mat === 'glass' ? 0 : 1; sfx(d.mat === 'metal' ? 'metalClose' : 'woodClose', .7); }
+  if (MAP_ID === 'shop') buildNav(); else BS_NAVW(); flowCache.clear(); }   // v51: the walking grid of every other place leaves doors out (zFree), so only the weights of the base go stale
+// everybody who stands in the opening, so that the door cannot shut
+const doorBodies = d => [player, ...zombies.filter(z => z.state !== 'dead'), ...(RUN.raid ? RD.guards.filter(g => !g.dead && !g.tower) : []), ...WHO.on].filter(e => showFloor(e) === d.f && touches(d.c0, e.x, e.y));
+// shut by hand: the player takes the short step out of the opening first; anybody else in it keeps the door open
+function doorShut(d, txt) { const p = player, c = d.c0; if (doorBodies(d).some(e => e !== p)) { sfx('doorLocked', .5); say('มีตัวขวางประตูอยู่', 1.2); return false; }
+  if (touches(c, p.x, p.y)) { const ax = d.ax === 'x', v = ax ? p.y : p.x, lo = (ax ? c.y0 : c.x0) - R - .01, hi = (ax ? c.y1 : c.x1) + R + .01, to = (v - lo < hi - v ? [lo, hi] : [hi, lo]).find(t => free(p, p.lay, ax ? p.x : t, ax ? t : p.y)); if (to === undefined) { say('ยืนขวางประตูอยู่', 1.2); return false; } if (ax) p.y = to; else p.x = to; }
+  setDoor(d, 0); say(txt, 1); return true; }
 function doorF() { const d = doorNear(1.0); if (!d || d.locked) return false; const p = player; if (nearestZ(1.25, z => z.state === 'down' || z.state === 'lie' || z.type === 'crawler')) return false;
-  if (d.open) { const c = d.c0; if (zombies.some(z => z.state !== 'dead' && z.x > c.x0 - .3 && z.x < c.x1 + .3 && z.y > c.y0 - .3 && z.y < c.y1 + .3)) return false; setDoor(d, 0); say('ปิดประตู', 1); }
+  if (d.open) { const c = d.c0; if (zombies.some(z => z.state !== 'dead' && z.x > c.x0 - .3 && z.x < c.x1 + .3 && z.y > c.y0 - .3 && z.y < c.y1 + .3)) return false; doorShut(d, 'ปิดประตู'); }
   else { setDoor(d, 1, 1); doorFade = 0; sfx('kick', .5); say('ผลักประตูเปิดค้าง', 1); } return true; }
-function doorQ() { const d = doorNear(1.2); if (d && d.open) { setDoor(d, 0); say('ปิดประตู (Q)', 1); } }
+function doorQ() { const d = doorNear(1.2); if (d && d.open) doorShut(d, 'ปิดประตู (Q)'); }
 function useNear() { const p = player, f = showFloor(p); if (runUse()) return;   // v26 run mode: key door, yard gate, leftovers
   // floor pickups
   for (const it of pickups) if (!it.got && Math.hypot(it.x - p.x, it.y - p.y) < .8) { it.got = 1; const lab = { ammo: 'กระสุน', bandage: 'ผ้าพันแผล', battery: 'ถ่าน', stone: 'ก้อนหิน', torch: 'คบไฟ' }[it.kind];
@@ -4802,7 +4810,7 @@ function useNear() { const p = player, f = showFloor(p); if (runUse()) return;  
   const w = WINS.find(w => w.broken && !w.cleared && Math.hypot((w.x0 + w.x1) / 2 - p.x, (w.y0 + w.y1) / 2 - p.y) < 1.1); if (w) { p._clearWin = w; return; }
   const d = doorNear(1.0);
   if (d) { if (d.locked) { if (!d.rattled) { d.rattled = 1; sfx('doorLocked'); say('ประตูล็อก (มือจับสั่น)'); } else say('ล็อกอยู่', 1); return; }
-    if (d.open) { setDoor(d, 0); say('ปิดประตู', 1); return; }
+    if (d.open) { doorShut(d, 'ปิดประตู'); return; }
     p.face = Math.atan2((d.c0.y0 + d.c0.y1) / 2 - p.y, (d.c0.x0 + d.c0.x1) / 2 - p.x); startAct('door', .55, { door: d }); if (d.exit) say(nbP() ? 'ประตูออกนอกอาคาร' : 'ประตูทางออก: ออกไปลานรอบโกดัง', 1.6); return; }
   // searchable container in front of you (02 ฉ4)
   for (const pr of PROPS[f]) if (pr.search && !pr.search.done) { const dx = Math.max(pr.x0 - p.x, 0, p.x - pr.x1), dy = Math.max(pr.y0 - p.y, 0, p.y - pr.y1); if (Math.hypot(dx, dy) < .7) { if (p.stance === 'prone') p.stance = 'crouch'; startAct('search', 99, { pr }); sfx('rummage', .6); noise(p, 2.5); return; } }
@@ -9258,7 +9266,7 @@ function rdDown(g) { if (!g.tower) return; const t = BS_YARD.T; g.tower = 0; g.d
 function rdWalk(g, tx, ty, dt, stop) { const d0 = Math.hypot(tx - g.x, ty - g.y); if (d0 < stop || g.act) return; let gx = tx, gy = ty;
   if (!walkClear(0, g, { x: tx, y: ty })) { const d = flow(0, tx, ty)[0], [cx, cy] = cellOf(g.x, g.y); let bv = d[cy * GW + cx]; if (bv < 0) bv = 1e9; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + ox, ny = cy + oy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue; const v = d[ny * GW + nx]; if (v >= 0 && v < bv) { bv = v; [gx, gy] = cellC(nx, ny); } } }
   const a = Math.atan2(gy - g.y, gx - g.x), sp = d0 > 4 ? 2.3 : 1.3, ox = g.x, oy = g.y; g.face += wrapA(a - g.face) * Math.min(1, dt * 9); move(g, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); if (Math.hypot(g.x - ox, g.y - oy) > sp * dt * .3) g.moving = sp;
-  else { const b = blockedBy(g, g.x + Math.cos(a) * .3, g.y + Math.sin(a) * .3); if (b && b.kind === 'door' && !b.open) setDoor(b, 1); } }
+  else { const b = blockedBy(g, g.x + Math.cos(a) * .3, g.y + Math.sin(a) * .3); if (b && b.kind === 'door' && !b.open) setDoor(b, 1, 0, g); } }
 // ---------- E in the yard: mend the fence, go back inside when it is over ----------
 const rdSegD = (b, p) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
 function rdSegNear() { const p = player; if (p.onTop) return null; let best = null, bd = 1.0; for (const b of RD.segs) { if (b.hp > b.max * .92) continue; const d = rdSegD(b, p); if (d < bd) { bd = d; best = b; } } return best; }
@@ -9982,7 +9990,7 @@ function bnWalk(z, tx, ty, dt, stop, sp) { const d0 = Math.hypot(tx - z.x, ty - 
   if (!walkClear(0, z, { x: tx, y: ty })) { const d = flow(0, tx, ty)[0], [cx, cy] = cellOf(z.x, z.y); let bv = d[cy * GW + cx]; if (!(bv >= 0)) bv = 1e9; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + ox, ny = cy + oy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue; const v = d[ny * GW + nx]; if (v >= 0 && v < bv) { bv = v; [gx, gy] = cellC(nx, ny); } } }
   const a = Math.atan2(gy - z.y, gx - z.x), ox = z.x, oy = z.y; z.face += wrapA(a - z.face) * Math.min(1, dt * 9); move(z, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); const mv = Math.hypot(z.x - ox, z.y - oy); if (mv > sp * dt * .6) { z.moving = sp; z.stuck = Math.max(0, (z.stuck || 0) - dt * (mv > sp * dt * .8 ? 1 : 0)); return false; }
   const b = blockedBy(z, z.x + Math.cos(a) * .3, z.y + Math.sin(a) * .3); z.stuck = (z.stuck || 0) + dt; if (RD.site && z.stuck > .5 && !(b && b.kind === 'door' && !b.open)) { const l = Math.max(.01, Math.hypot(gx - z.x, gy - z.y)), k = Math.min(l, dt * 1.6) / l; z.x += (gx - z.x) * k; z.y += (gy - z.y) * k; }   /* v47: hooked on a wall corner outside: slide on to the next free cell of the way */ if (!(b && b.kind === 'door' && !b.open)) doorEase(z, dt); if (!b) return false;
-  if (b.kind === 'door' && !b.open) setDoor(b, 1);
+  if (b.kind === 'door' && !b.open) setDoor(b, 1, 0, z);
   else if (b.kind === 'fence' && b.hp > 0) { if (z.cd <= 0) { z.cd = .75; z.act = { name: 'swing', t: 0, dur: .6 }; if (z.weapon !== 'bat') z.act.name = 'shove'; b.hp -= 1; rdBang(z, b); if (!RD.pry) { RD.pry = 1; say(b.gate ? 'พวกเขากำลังงัดประตูรั้ว!' : 'พวกเขากำลังพังรั้ว!', 3); } } }
   else if (b.kind === 'window' && !b.broken && z.cd <= 0) { z.cd = .8; glassHit(b, false); }
   else if (z.stuck > .5 && (b.kind === 'sill' || b.kind === 'wall' && b.z0 >= 2 || b.kind === 'window')) { const w = WINS.find(w => Math.hypot((w.x0 + w.x1) / 2 - z.x, (w.y0 + w.y1) / 2 - z.y) < 1.3); if (w && !w.broken) { if (z.cd <= 0) { z.cd = .8; glassHit(w, false); } } else if (w) { const cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2; z.act = { name: 'vault', t: 0, dur: 1, to: w.ax === 'x' ? [clamp(z.x, w.x0 + .2, w.x1 - .2), cy + (z.y < cy ? .7 : -.7)] : [cx + (z.x < cx ? .7 : -.7), clamp(z.y, w.y0 + .2, w.y1 - .2)] }; z.stuck = 0; } }
@@ -11023,7 +11031,7 @@ function tbRooms(S) { const nb = BB_SLOT; for (const f in TB_BUILD) if (tlF(f) &
 const tbSig = () => [tlBaseK(), TL.day, TL.fence, tlF('boards'), tlF('cans'), tlF('exit'), tlF('b_rain'), tlF('b_garden'), tlF('b_lounge'), TL.ppl.join(), TL.hour >= 18].join('|');
 function tbEnter() { tbInit(); const k = tlBaseK(), sig = tbSig(); if (TLO.live === 'base' && TB.sig === sig) { running = true; last = performance.now(); return; }
   const keep = TLO.live === 'base' ? [player.x, player.y, player.face] : null; if (TLO.eph) tlRest(); mvUse(k); tbEph(k); TLO.live = 'base'; TB.sig = sig; TB.goal = TB.work = null; TLO.hush = 1; try { rdStart(false); } finally { TLO.hush = 0; }
-  Object.assign(RD, { waves: [], q: [], wi: 0, n: 0, total: 0, hum: 0, done: 1, doneT: -1e9, guards: [], guest: '' }); zombies = []; msgs = []; const p = player; p.weapon = 'pistol'; p.flash = !DAY && !POWER; p.aim = 0; if (keep) [p.x, p.y, p.face] = keep;
+  Object.assign(RD, { waves: [], q: [], wi: 0, n: 0, total: 0, hum: 0, done: 1, doneT: -1e9, guards: [], guest: '' }); zombies = []; msgs = []; const p = player; p.weapon = 'pistol'; p.flash = !DAY && !POWER; p.aim = 0; if (keep) { [p.x, p.y, p.face] = keep; if (!free({}, p.lay, p.x, p.y)) [p.x, p.y] = tbFree(p.x, p.y); }
   if (tlF('boards')) for (const w of WINS) w.boards = 1; if (tlF('exit')) for (const d of DOORS) d.exitT = 1; tbSpots(); tbDeco(); tbFolk(); CAM.x = p.x; CAM.y = p.y; ZB.zoom = keep ? ZB.zoom : TB.zoom || 20; }
 function tbOff() { if (TLO.live !== 'base') return; running = false; keys = {}; pressed = {}; TB.goal = TB.work = null; }
 // nearest free floor to a point that can really be walked to from the front door side
@@ -11051,13 +11059,19 @@ function tbLife(dt) { const late = TL.did === TL.day; for (const [i, e] of TB.pp
     e.moving = 0; if ((e.wait -= dt) > 0) continue; const L = TB.spots.filter(s => s.id !== e.at && (late ? tbOut().filter(x => x !== 'wall') : tbOut()).includes(s.id) && !TB.ppl.some(o => o !== e && (o.goal ? o.goal.s : { id: o.at }).id === s.id)); if (!L.length) { e.wait = 8; continue; } const s = tlAny(L); e.clip = undefined; e.stance = 'stand'; e.walkT = 0; e.goal = { s, p: tbSide(s, i) }; } }
 // same way of finding a path as the guards of the raid (rdWalk), with an own speed
 function tbWalk(g, tx, ty, dt, stop, sp) { const d0 = Math.hypot(tx - g.x, ty - g.y); if (d0 < stop) { g.moving = 0; return 1; } let gx = tx, gy = ty; if (!walkClear(0, g, { x: tx, y: ty })) { const d = flow(0, tx, ty)[0], [cx, cy] = cellOf(g.x, g.y); let bv = d[cy * GW + cx]; if (bv < 0) bv = 1e9; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + ox, ny = cy + oy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue; const v = d[ny * GW + nx]; if (v >= 0 && v < bv) { bv = v; [gx, gy] = cellC(nx, ny); } } }
-  const a = Math.atan2(gy - g.y, gx - g.x), ox = g.x, oy = g.y; g.face += wrapA(a - g.face) * Math.min(1, dt * 9); move(g, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); if (Math.hypot(g.x - ox, g.y - oy) > sp * dt * .3) { g.moving = sp; g.stuck = 0; } else { g.moving = 0; g.stuck = (g.stuck || 0) + dt; const b = blockedBy(g, g.x + Math.cos(a) * .3, g.y + Math.sin(a) * .3); if (b && b.kind === 'door' && !b.open) setDoor(b, 1); if (g.stuck > .6) { const n = tbFree(gx, gy, 2); g.x += (n[0] - g.x) * Math.min(1, dt * 5); g.y += (n[1] - g.y) * Math.min(1, dt * 5); } } return 0; }
+  const a = Math.atan2(gy - g.y, gx - g.x), ox = g.x, oy = g.y; g.face += wrapA(a - g.face) * Math.min(1, dt * 9); move(g, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); if (Math.hypot(g.x - ox, g.y - oy) > sp * dt * .3) { g.moving = sp; g.stuck = 0; } else { g.moving = 0; g.stuck = (g.stuck || 0) + dt; const b = blockedBy(g, g.x + Math.cos(a) * .3, g.y + Math.sin(a) * .3); if (b && b.kind === 'door' && !b.open) tbPush(b, g); if (g.stuck > .6) { const n = tbFree(gx, gy, 2); g.x += (n[0] - g.x) * Math.min(1, dt * 5); g.y += (n[1] - g.y) * Math.min(1, dt * 5); } } return 0; }
+
+// ---------- doors of the calm base (v51) ----------
+// walking against a door pushes it open; such a door falls shut again behind the last one through. A door opened by hand (E / F) stays as it is.
+function tbPush(d, who) { setDoor(d, 1, 0, who); d.auto = 1; d.autoT = 0; }
+function tbDoors(dt) { for (const d of DOORS) { if (!d.open || !d.auto || d.broken) continue; const x = (d.c0.x0 + d.c0.x1) / 2, y = (d.c0.y0 + d.c0.y1) / 2; if ([player, ...TB.ppl].some(e => touches(d.c0, e.x, e.y) || e.moving && Math.hypot(e.x - x, e.y - y) < 1.15)) d.autoT = 0; else if ((d.autoT += dt) > .6) { d.auto = 0; setDoor(d, 0); } } }
+function tbDoorKey(d) { d.auto = 0; if (d.open) doorShut(d, 'ปิดประตู'); else setDoor(d, 1, 0, player); }
 
 // ---------- one step of the scene: the base has no fighting keys, only walking (optional) and work ----------
-const tbUp0 = updatePlayer; updatePlayer = function (dt) { if (TLO.live !== 'base') return tbUp0(dt); const p = player; p.aim = 0; p.fear = 0; p.stam = 1; TB.t += dt; const talk = TLO.open, [mx, my] = talk || TB.pause ? [0, 0] : moveAxes(); mouse.l = mouse.r = 0;
+const tbUp0 = updatePlayer; updatePlayer = function (dt) { if (TLO.live !== 'base') return tbUp0(dt); const p = player; p.aim = 0; p.fear = 0; p.stam = 1; TB.t += dt; tbDoors(dt); const talk = TLO.open, [mx, my] = talk || TB.pause ? [0, 0] : moveAxes(); mouse.l = mouse.r = 0;
   if (TB.work) { const k = TB.work; k.t += dt; if (k.go) { if (tbWalk(p, k.s.at[0], k.s.at[1], dt, .35, 3) || (k.go -= dt) <= 0) { if (Math.hypot(k.s.at[0] - p.x, k.s.at[1] - p.y) > .6) [p.x, p.y] = k.s.at; k.go = 0; p.moving = 0; } } else { p.moving = 0; p.face += wrapA(Math.atan2(k.s.look[1] - p.y, k.s.look[0] - p.x) - p.face) * Math.min(1, dt * 8); p.clip = k.clip; p.stance = k.st || 'stand'; if (k.snd && (k.st0 = (k.st0 || 0) - dt) <= 0 && k.n++ < 9) { k.st0 = k.gap; sfx(k.snd, .5); } } tbLife(dt); return; }
   p.clip = undefined; p.stance = 'stand';
-  if (mx || my) { TB.goal = null; const Y = tiltOn() ? tiltRad() : 0, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = keys.ShiftLeft || keys.ShiftRight || TC.run ? 3 : 1.7; p.face = Math.atan2(wy, wx); move(p, wx / l * sp * dt, wy / l * sp * dt); p.moving = sp; const b = blockedBy(p, p.x + wx / l * .35, p.y + wy / l * .35); if (b && b.kind === 'door' && !b.open) setDoor(b, 1); tbStepS(dt, sp); }
+  if (mx || my) { TB.goal = null; const Y = tiltOn() ? tiltRad() : 0, wx = mx * Math.cos(Y) - my * Math.sin(Y), wy = mx * Math.sin(Y) + my * Math.cos(Y), l = Math.hypot(wx, wy), sp = keys.ShiftLeft || keys.ShiftRight || TC.run ? 3 : 1.7; p.face = Math.atan2(wy, wx); move(p, wx / l * sp * dt, wy / l * sp * dt); p.moving = sp; const b = blockedBy(p, p.x + wx / l * .35, p.y + wy / l * .35); if (b && b.kind === 'door' && !b.open) tbPush(b, p); tbStepS(dt, sp); }
   else if (TB.goal) { if (tbWalk(p, TB.goal[0], TB.goal[1], dt, .35, 3) || (TB.goal[2] -= dt) <= 0) { TB.goal = null; p.moving = 0; } else tbStepS(dt, 3); } else p.moving = 0;
   tbLife(dt); };
 function tbStepS(dt, sp) { const p = player; p.walk += dt * sp * 4.2; if ((TB.stepT -= dt * sp) < 0) { TB.stepT = 1.05; sfx(inside(p.x, p.y) ? 'stepWood' : 'stepRoad', .22); } }
@@ -11108,7 +11122,8 @@ addEventListener('keydown', e => { if (TLO.live !== 'base' || TLO.open || $('pse
   if (bk) { e.stopImmediatePropagation(); if (/^(Escape|Tab|Space)$/.test(e.code) && bk._x) bk._x(); return; } if (/^(Key[WASD]|Shift)/.test(e.code)) { if (TB.sel && !TB.pause && /Key/.test(e.code)) tbList(); return; } if (e.code === 'KeyM') return; e.stopImmediatePropagation(); if (e.repeat) return; const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
   if (m) { if (TB.sel) { const b = tlB.querySelectorAll('.tbP [data-k]')[+m[1] - 1]; if (b && !b.disabled) b.click(); } else tbTake(+m[1] - 1); return; } if (e.code === 'Escape' || e.code === 'Tab') return TB.sel ? tbList() : tlMenu(); if (e.code === 'KeyI' || e.code === 'KeyJ') return tlBook();
   if (/^Arrow(Up|Down)$/.test(e.code)) { const B = [...tlB.querySelectorAll('.tbP .c:not(:disabled)')], i = B.indexOf(document.activeElement); if (B.length) B[(i + (e.code === 'ArrowDown' ? 1 : -1) + B.length + (i < 0 && e.code === 'ArrowUp' ? 1 : 0)) % B.length].focus(); return; }
-  if (e.code === 'KeyE') { const p = player; let bi = -1, bd = 1.9; (TB.items || []).forEach((q, i) => { const a = q.e ? [q.e.x, q.e.y] : q.s.at, d = Math.hypot(a[0] - p.x, a[1] - p.y); if (d < bd) { bd = d; bi = i; } }); if (bi >= 0 && !TB.sel) tbTake(bi); return; }
+  if (e.code === 'KeyE') { const p = player; let bi = -1, bd = 1.9; (TB.items || []).forEach((q, i) => { const a = q.e ? [q.e.x, q.e.y] : q.s.at, d = Math.hypot(a[0] - p.x, a[1] - p.y); if (d < bd) { bd = d; bi = i; } }); const o = TB.sel || TB.pause ? null : doorNear(1.0); if (o && Math.hypot((o.c0.x0 + o.c0.x1) / 2 - p.x, (o.c0.y0 + o.c0.y1) / 2 - p.y) < bd) tbDoorKey(o); else if (bi >= 0 && !TB.sel) tbTake(bi); return; }
+  if ((e.code === 'KeyF' || e.code === 'KeyQ') && !TB.sel && !TB.pause) { const o = doorNear(1.2); if (o && (o.open || e.code === 'KeyF')) tbDoorKey(o); return; }
   if (e.code === 'Space' || e.code === 'Enter') { const a = document.activeElement; if (a && tlB.contains(a) && a.click) a.click(); } }, true);
 addEventListener('resize', () => { if (TLO.live === 'base') tbView(TLO.open ? TLO.md : 'base'); });
 // what tlPlay asks before it shows a scene: 1 = shown here
