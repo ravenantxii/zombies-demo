@@ -5637,9 +5637,9 @@ function syncWorld() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh';
   // per-box look this frame: cut to a ledge (turning camera test modes), see-through .42 when it covers the player (05 ก1-3), S wall of the room you are in faint (05 ก6), camera-side door faint (05 ก5)
   for (const fl of [0, 1]) for (const b of L[fl]) { const r = b._r; if (!r || !r.mesh) continue; let al = 1, cut = roomCut(b, fl);   // v24: cut only the camera-facing walls of the room you are in (was camCut: level-wide by depth)
     if (b.kind === 'shutter' && p.y > b.y1 && f === 0 && boxCovers(b, p)) al = .42;
-    if ((b.kind === 'part' || b.kind === 'crate' || b.kind === 'door') && boxCovers(b, p)) al = .42;
-    if ((b.kind === 'part' || b.kind === 'door') && inRoomSouth(b, p)) al = .42;
-    if (SH < .5 && !cut && window.__WALLFADE !== 0 && WALL_FADE[b.kind] && fl === f && wallHidesPlayer(b, p)) al = .42;   // v18 (user: "walls still don't fade when I walk behind them"): any wall really standing between the camera and the body goes see-through .42 (05 ก1-3)
+    if ((b.kind === 'part' || b.kind === 'crate' || b.kind === 'door') && !nbP() && boxCovers(b, p)) al = .42;   // v35: long partitions behind the player also passed this 2D test; the new places use the real ray test below
+    if ((b.kind === 'part' || b.kind === 'door') && !nbP() && inRoomSouth(b, p)) al = .42;
+    if (SH < .5 && !cut && window.__WALLFADE !== 0 && (WALL_FADE[b.kind] || b.kind === 'door' && nbP()) && fl === f && wallHidesPlayer(b, p)) al = .42;   // v18 (user: "walls still don't fade when I walk behind them"): any wall really standing between the camera and the body goes see-through .42 (05 ก1-3)
     if (b.kind === 'door' && b.south && !b.open) al = Math.min(al, .35);
     if (cut && b.kind !== 'window') { if (!r.cut) { r.cut = b.kind === 'door' ? null : meshBox(Object.assign({}, b), fc => fc === 'T' ? lam('#6a7376') : lam('#4d5558'), null, Math.min(b.z1, b.z0 + .45)); if (r.cut) { r.cut.castShadow = false; addTo(fl, r.cut); } } }
     r.mesh.visible = !cut || b.kind === 'window'; if (r.cut) r.cut.visible = cut && b.z0 < .45 + fl * FLR; if (cut && b.kind === 'door' && !b.broken) { r.mesh.visible = true; al = Math.min(al, .35); }
@@ -6025,7 +6025,7 @@ NB.mart = { n: 'บุญมีมาร์ท', out: 'ลานจอดรถ'
     ['crate', 8.1, .1, 0], ['crate', 8.6, .1, 0], ['crate', 8.1, .6, 0], ['pallet', 10, .1, 0], ['boxes', 8, 2.2, 90]],
   zs: [{ x: 8.4, y: 12.2 }, { x: 12, y: 5.6 }, { x: 15.4, y: 10.6, type: 'lying' }, { x: 2.3, y: 1.6 }, { x: 13, y: 12.4 }, { x: -4, y: 12, type: 'crawler' }, { x: 19, y: 10 }, { x: 5.4, y: 6 }],
   by: { shelf: ['food_can_tuna', 'food_dry_noodle', 'food_dry_snack', 'food_dry_cracker', 'food_can_pork', 'food_dry_candy'], counter: ['value_trade_cigarettes', 'fuel_flame_lighter', 'tool_light_battery_alkaline', 'med_drug_painkiller'] },
-  floor(H, P) { const [a, b, c, d] = P.view, { rect } = H; rect('#2c3826', a, b, c, 17); H.tuft(3000, a, b, c, 17, ['#36452d', '#24301f', '#3f4f31']);
+  floor(H, P) { const [a, b, c, d] = P.view, { rect } = H; rect('#2c3826', a, b, c, 20.1); H.tuft(3400, a, b, c, 20.1, ['#36452d', '#24301f', '#3f4f31']);
     H.slab(-9.5, -.2, -.2, 20, '#34383a', 3); for (let y = 6.4; y < 16; y += 2.6) rect('rgba(214,210,190,.55)', -9.3, y, -5, y + .1);   // car park bays, clear drive to the door
     for (let k = 0; k < 5; k++) rect('rgba(214,210,190,.4)', -3 + k * .55, 13.2, -2.7 + k * .55, 15.2);
     H.slab(-.2, 17.2, 20.5, 20, '#4a4d49', 1.5); H.slab(17.2, -3.5, 20.5, 17.2, '#2c3032', 3); H.slab(-9.5, -3.5, 17.2, -.2, '#33372f', 3); H.road(a, 20.4, c, 25.4, 1); rect('#4b4e48', a, 20.1, c, 20.4);
@@ -6497,7 +6497,9 @@ function scnBlockers() { SCN.block.clear(); SCN.pts = []; const r = SCN.room, p 
   const nx = Math.max(2, Math.ceil((r.x1 - r.x0) / 1.5)), ny = Math.max(2, Math.ceil((r.y1 - r.y0) / 1.5));
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const x = r.x0 + .3 + (r.x1 - r.x0 - .6) * i / nx, y = r.y0 + .3 + (r.y1 - r.y0 - .6) * j / ny; const rr = scnRoomOf({ x, y, lay: 0 }); if (rr && rr.n === r.n) pts.push([x, y]); }
   for (const b of L[f]) { if (!CUT_KINDS[b.kind] || b.z1 - f * FLR < .5) continue; const c = b.c0 || b; if (c.x0 > r.x0 && c.x1 < r.x1 && c.y0 > r.y0 && c.y1 < r.y1) continue;
-    for (const [x, y] of pts) if (segBox(C.x, C.y, C.z, x, y, f * FLR + 1.0, b, 0)) { SCN.block.add(b); break; } } }
+    for (const [x, y] of pts) if (segBox(C.x, C.y, C.z, x, y, f * FLR + (nbP() ? .25 : 1.0), b, 0)) { SCN.block.add(b); break; }   // v35: in the new small rooms the whole floor counts, not only what stands 1 m high
+    }
+  if (nbP()) for (const d of L[f]) if (d.over) { for (const b of SCN.block) { const c = b.c0 || b; if (b.kind === 'door' && c.x0 < d.x1 - .01 && c.x1 > d.x0 + .01 && c.y0 < d.y1 + .01 && c.y1 > d.y0 - .01) { SCN.block.add(d); break; } } } }   // the piece over a door goes with its door
 // openings to the other scene: windows, open / broken doors, the open shutter gaps
 function scnOpenings() { const o = [], f = showFloor(player);
   for (const w of WINS) if (w.f === f) o.push(w);
