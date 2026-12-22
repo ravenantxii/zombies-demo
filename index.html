@@ -28,7 +28,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v37 · แผงทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v37b · แผงทดสอบ</h1>
 <div style="background:#2a2418;border:1px solid #c9a24a;border-radius:8px;padding:12px 16px;margin:8px 0 12px">
 <b style="font-size:19px;color:#f0d27a">ใหม่ v35: เกมเต็ม "เอาชีวิตรอดบนเกาะบุหลัน" + สถานที่ใหม่ให้สำรวจ (ทดลอง)</b>
 <p style="color:#d8ccb0">สร้างตัวละคร (เซฟอัตโนมัติ 1 ช่อง) → ฐาน: สร้างและอัปเกรดห้อง มอบคนประจำ คุยและแลกของกับเพื่อนร่วมฐาน คราฟต์/ซ่อมของ กิน ดื่ม นอน → แผนที่โลก เลือกที่หมาย 7 แห่ง → ฉากเดินทาง + อีเวนต์ระหว่างทาง → สถานที่ 3D ค้นของ สู้ ออกทางแสงเขียว → ไปต่อหรือกลับฐาน → อยู่ให้รอดนานที่สุด ตายแล้วตัวละครจบ</p>
@@ -5232,7 +5232,7 @@ function setAlpha(obj, al) { obj.traverse(o => { if (!o.isMesh || !o.material) r
   o.material = Array.isArray(o.material) ? out : out[0]; }); }
 function buildLevel() {
   for (const fg of LVL.floors) { while (fg.children.length) { const c = fg.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } }
-  LVL.dyn.length = 0; LVL.ver++; LVL.far = LVL.gnd = null; LVL.stair = [];
+  LVL.dyn.length = 0; LVL.ver++; LVL.far = LVL.gnd = LVL.farDay = null; LVL.stair = [];
   const wh = MAP_ID === 'wh';
   surfApply();
   for (const f of [0, 1]) for (const b of L[f]) {
@@ -5297,7 +5297,10 @@ function buildFloorWH() { const Y = WH.yard, X1 = WH.w, Y1 = WH.d;
     g.strokeStyle = 'rgba(25,28,26,.55)'; for (const c of WH_CRACKS) { g.beginPath(); c.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); }
     g.fillStyle = 'rgba(200,170,60,.35)'; g.fillRect(1.2, 4.2, 4, .1); g.fillRect(1.2, 7.7, 4, .1);
     g.fillStyle = 'rgba(70,90,100,.35)'; g.beginPath(); g.ellipse(6, 6.5, .6, .6, 0, 0, 7); g.fill(); });
-  if (SURF.mode() === 2) surfFloorB(fpm.material.map, -Y, -Y, 40); }
+  if (SURF.mode() === 2) surfFloorB(fpm.material.map, -Y, -Y, 40);
+  // v37b: the yard's asphalt goes on outside the fence by day (the night apron is one flat near-black colour and is hidden by day)
+  const M = 14, ax = -Y - M, ay = -Y - M, aw = X1 + 2 * Y + 2 * M, ah = Y1 + 2 * Y + 2 * M; LVL.farDay = floorPlane(ax, ay, ax + aw, ay + ah, -.002, 30, g => { g.fillStyle = '#23282a'; g.fillRect(ax, ay, aw, ah); const r = seeded(6); g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 2600; i++) g.fillRect(ax + r() * aw, ay + r() * ah, .08, .05);  for (let i = 0; i < 45000; i++) { g.fillStyle = i % 5 < 3 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.03)'; g.fillRect(ax + r() * aw, ay + r() * ah, .034, .034); } });
+  LVL.farDay.visible = false; }
 function buildFloorShop() {
   LVL.far = floorPlane(-6, -8, 10, 10, -.001, 4, g => { g.fillStyle = '#0c0e10'; g.fillRect(-6, -8, 16, 18); });
   const fps = LVL.gnd = floorPlane(-3.2, -6, 7.4, 7.6, 0, SURF.mode() === 2 ? 40 : 24, g => { g.fillStyle = '#15181b'; g.fillRect(-3.2, -6, 10.6, 3.4); g.fillStyle = '#2b3033'; g.fillRect(-3.2, -2.6, 10.6, 2.6); g.fillStyle = '#1b1f21'; g.fillRect(-3.0, 0, 2.8, 7.2);
@@ -5512,7 +5515,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies, RUN.raid ? RD.guards.concat(RD.caps || []) : []).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v37 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v37b three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5642,7 +5645,7 @@ function syncWorld() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh';
   scnUpdate();   // v24 room + scene of the player (scenes.js)
   if (builtFor !== L[0][0] || builtMap !== MAP_ID || builtPROPS !== PROPS_ON) { builtFor = L[0][0]; builtMap = MAP_ID; builtPROPS = PROPS_ON; buildLevel(); buildLamps(); }   // build() makes new box objects on every reset: rebuild the meshes from them
   LVL.floors[1].visible = f === 1; LVL.floors[0].visible = true;   // upstairs: 1F stays below the 2F slab (seen only down the stair hole); downstairs: 2F hidden (02 ก7)
-  if (LVL.far) LVL.far.visible = SKYK < .5; if (LVL.gnd) LVL.gnd.material.color.setScalar(1 + (wh ? 2.2 : 4) * SKYK);   // the two oldest places have a street painted for the night: lifted by day while you stand outside
+  if (LVL.far) LVL.far.visible = SKYK < .5; if (LVL.gnd) LVL.gnd.material.color.setScalar(1 + (wh ? 2.2 : 4) * SKYK); if (LVL.farDay) { LVL.farDay.visible = SKYK >= .5; LVL.farDay.material.color.setScalar(1 + 2.2 * SKYK); }   // the two oldest places have a street painted for the night: lifted by day while you stand outside
     // v37: by day outside the haze shows beyond the plot, not the black apron
   if (LVL.grid) LVL.grid.visible = GRID_ON;
   // ceiling: never drawn from above (02 ค22), drawn in the shoulder view (user 2026-12-14); always casts shadows
@@ -5659,6 +5662,7 @@ function syncWorld() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh';
     if (b.kind === 'door' && b.south && !b.open) al = Math.min(al, .35);
     if (cut && b.kind !== 'window') { if (!r.cut) { r.cut = b.kind === 'door' ? null : meshBox(Object.assign({}, b), fc => fc === 'T' ? lam('#6a7376') : lam('#4d5558'), null, Math.min(b.z1, b.z0 + .45)); if (r.cut) { r.cut.castShadow = false; addTo(fl, r.cut); } } }
     r.mesh.visible = !cut || b.kind === 'window'; if (r.cut) r.cut.visible = cut && b.z0 < .45 + fl * FLR; if (cut && b.kind === 'door' && !b.broken) { r.mesh.visible = true; al = Math.min(al, .35); }
+    if (cut && b.kind === 'window') al = Math.min(al, Math.hypot((b.x0 + b.x1) / 2 - p.x, (b.y0 + b.y1) / 2 - p.y) < 2 ? .35 : .6);   // v37b: a window in a hidden wall is faint like the south windows (03 ค), .35 when you stand near it
     if (r.al !== al) { r.al = al; setAlpha(r.mesh, al); } }
   // v17 (found by the scene check): standing on 1F just past the top of the stairs, the stair mass covers the player -> see-through .42 (05 ก1-3)
   if (LVL.stair && LVL.stair.length) { const al = f === 0 && p.lay !== 2 && segBox(C.x, C.y, C.z, p.x, p.y, p.z + 1.2, { x0: STAIR.x0, x1: STAIR.x1, y0: STAIR.y0, y1: STAIR.y1, z0: 0, z1: FLR }, 0) ? .42 : 1; if (LVL.stairAl !== al) { LVL.stairAl = al; for (const m of LVL.stair) setAlpha(m, al); } }
