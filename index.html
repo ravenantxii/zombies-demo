@@ -4232,6 +4232,7 @@ function opening(f, gp, o) {
 function build() {
   L[0].length = 0; L[1].length = 0; DOORS.length = 0; WINS.length = 0; CRATES.length = 0;
   if (MAP_ID === 'wh') { HC = 4.5; STAIR = { x0: 900, x1: 901, y0: 900, y1: 901, n: 1 }; buildWH(); for (const b of L[0]) { b.sightZ = b.sightZ || (b.z1 - b.z0); if (b.z0 >= 2.0) b.solid = 0; } placeProps(); return; }
+  if (MAP_ID === 'base') return buildBase();   // v31: the starting base (raid.js)
   HC = 2.8; STAIR = { x0: 3, x1: 4, y0: 1.5, y1: 5, n: 16 };
   for (const f of [0, 1]) {
     wallNS(f, 7, 7.35, -.35, 4.35, [f ? { a: 1.0, b: 1.9, kind: 'door' } : { a: 1.2, b: 2.1, kind: 'door' }], 'S');   // back wall (N)
@@ -4302,7 +4303,7 @@ const PROP_WH = [
   { f: 0, id: 'shelf', x: 17.0, y: 3.9, rot: 270 },
   { f: 0, id: 'counter', x: 15.2, y: 11.25, rot: 0, kids: [{ id: 'register', x: 16.3, y: 11.4, rot: 0 }] }, { f: 0, id: 'boxes', x: 17.25, y: 8.7, rot: 270 },
 ];
-const inside = (x, y) => MAP_ID === 'wh' ? x > 0 && x < WH.w && y > 0 && y < WH.d : x > 0 && x < 4 && y > 0 && y < 7;
+const inside = (x, y) => MAP_ID === 'base' ? bsInHouse(x, y) || x < BS.porch[1] && x > BS.porch[0] && y > BS.porch[2] && y <= 0 : MAP_ID === 'wh' ? x > 0 && x < WH.w && y > 0 && y < WH.d : x > 0 && x < 4 && y > 0 && y < 7;
 const PROP_LAYOUT = [
   { f: 0, id: 'counter', x: 1.25, y: .3, rot: 90, kids: [{ id: 'register', x: 1.37, y: .6, rot: 270 }] },
   { f: 0, id: 'shelf', x: 1.0, y: 2.85, rot: 90 },
@@ -4315,14 +4316,15 @@ const PROP_LAYOUT = [
 let GRID_ON = true; try { GRID_ON = localStorage.getItem('tdp_grid') !== '0'; } catch (_) { }
 let PROPS_ON = true; try { PROPS_ON = localStorage.getItem('tdp_props') !== '0'; } catch (_) { }
 const PROPS = [[], []];
-const SPAWNS = () => MAP_ID === 'wh' ? [[0, 9, 1.4], [0, 5, 9.5], [0, 14, 5.5]] : [[0, 1.0, 1.2], [0, 1.6, 5.6], [1, 1.2, 4.8], [1, 2.4, 6.2]];   // player start + the zombie starts in reset()
+const SPAWNS = () => MAP_ID === 'base' ? [] : MAP_ID === 'wh' ? [[0, 9, 1.4], [0, 5, 9.5], [0, 14, 5.5]] : [[0, 1.0, 1.2], [0, 1.6, 5.6], [1, 1.2, 4.8], [1, 2.4, 6.2]];   // player start + the zombie starts in reset()
 function placeProps() { PROPS[0].length = 0; PROPS[1].length = 0; if (!PROPS_ON || !window.PROPS3D) return;
-  for (const it of (MAP_ID === 'wh' ? PROP_WH.concat(runProps()) : PROP_LAYOUT)) { const z = it.f * FLR, pr = PROPS3D.place(it.id, it.x, it.y, z, it.rot); pr.rot = it.rot; pr.pid = it.id;
+  for (const it of (MAP_ID === 'base' ? bsPropList() : MAP_ID === 'wh' ? PROP_WH.concat(runProps()) : PROP_LAYOUT)) { const z = it.f * FLR, pr = (MAP_ID === 'base' ? bsPlace : PROPS3D.place)(it.id, it.x, it.y, z, it.rot); pr.dark = it.dark; pr.rot = it.rot; pr.pid = it.id;
     pr.kids = (it.kids || []).map(k => PROPS3D.place(k.id, k.x, k.y, z, k.rot));
     const tall = pr.H >= 1.5 && it.id !== 'rack';   // open steel rack: you see through it
     pr.box = B(it.f, { x0: pr.x0, x1: pr.x1, y0: pr.y0, y1: pr.y1, z0: 0, z1: pr.H, kind: 'prop', draw: 0, sight: tall ? 1 : 0, sightZ: pr.H });
     pr.box.pr = pr; pr.box.climb = pr.H <= 1.0 ? 'vault' : 0; PROPS[it.f].push(pr); }
   // searchable containers: random 50% each round, at least one (02 ฉ4, 07 ฉ2)
+  if (MAP_ID === 'base') { for (const pr of PROPS[0]) pr.search = null; return; }   // v31: your own home, nothing to search
   const all = PROPS[0].concat(PROPS[1]).filter(pr => pr.pid !== 'register'); for (const pr of all) pr.search = Math.random() < .5 ? { prog: 0, done: 0, time: 6 + ((pr.H || 1) > 1.2 ? 3 : 0) } : null;   // testroom: 6 s, tall furniture +3 s
   if (all.length && !all.some(pr => pr.search)) all[(Math.random() * all.length) | 0].search = { prog: 0, done: 0, time: 6 };
   runSearch(all);   // v26 run mode: every container searchable, loot decided per container
@@ -4347,6 +4349,7 @@ build();
 // ---------- walkable areas ----------
 const R = .2;   // body radius
 function inWorld(f, x, y) {
+  if (MAP_ID === 'base') return f === 0 && bsInWorld(x, y);
   if (MAP_ID === 'wh') return f === 0 && x > -WH.yard + R && x < WH.w + WH.yard - R && y > -WH.yard + R && y < WH.d + WH.yard - R;
   if (f === 1) return x > R && x < 4 - R && y > R && y < 7 - R;
   return (x > R && x < 4 - R && y > -0.3 && y < 7 - R) || (y > -2.55 && y < -.3 - R && x > -2.9 && x < 6.9) || (y > -.6 && y < .2 && x > 2.0 + R && x < 2.9 - R) || (x > -2.9 && x < -.35 - R && y > -2.55 && y < 7.35 - R);
@@ -4380,15 +4383,16 @@ function move(e, dx, dy) {   // slide per axis, handle stair layer switches (mid
 const showFloor = e => e.lay === 2 ? (e.z >= FLR / 2 ? 1 : 0) : e.lay;
 // ---------- nav grid for zombies (0.5 m cells, both floors + stair layer) ----------
 let GX0 = -3, GY0 = -3, GW = 20, GH = 21; const CS = .5;
-function setNavDims() { if (MAP_ID === 'wh') { GX0 = -4; GY0 = -4; GW = 52; GH = 40; } else { GX0 = -3; GY0 = -3; GW = 20; GH = 21; } }
+function setNavDims() { if (MAP_ID === 'base') { GX0 = BS.wx0; GY0 = BS.wy0; GW = Math.round((BS.wx1 - BS.wx0) * 2); GH = Math.round((BS.wy1 - BS.wy0) * 2); } else if (MAP_ID === 'wh') { GX0 = -4; GY0 = -4; GW = 52; GH = 40; } else { GX0 = -3; GY0 = -3; GW = 20; GH = 21; } }
 const cellC = (gx, gy) => [GX0 + (gx + .5) * CS, GY0 + (gy + .5) * CS], cellOf = (x, y) => [Math.floor((x - GX0) / CS), Math.floor((y - GY0) / CS)];
 let NAV = null;
-function buildNav() { NAV = [0, 1, 2].map(lay => { const a = []; for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { const [x, y] = cellC(gx, gy);
-  a.push(lay === 2 ? (x > STAIR.x0 && x < STAIR.x1 && y > STAIR.y0 && y < STAIR.y1) : MAP_ID === 'wh' ? zFree(lay, x, y) : free({}, lay, x, y)); } return a; }); }
-function zFree(lay, x, y) { if (!inWorld(lay, x, y)) return false; for (const b of L[lay]) if (b.solid && x + R > b.x0 && x - R < b.x1 && y + R > b.y0 && y - R < b.y1 && !(b.kind === 'door' || b.kind === 'window' || b.kind === 'sill' || (b.kind === 'wall' && b.z0 >= 2.0))) return false; return true; }
+function buildNav() { BS_NAVW(); NAV = [0, 1, 2].map(lay => { const a = []; for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { const [x, y] = cellC(gx, gy);
+  a.push(lay === 2 ? (x > STAIR.x0 && x < STAIR.x1 && y > STAIR.y0 && y < STAIR.y1) : MAP_ID !== 'shop' ? zFree(lay, x, y) : free({}, lay, x, y)); } return a; }); }
+function zFree(lay, x, y) { if (!inWorld(lay, x, y)) return false; for (const b of L[lay]) if (b.solid && x + R > b.x0 && x - R < b.x1 && y + R > b.y0 && y - R < b.y1 && !(b.kind === 'door' || b.kind === 'window' || b.kind === 'sill' || b.kind === 'fence' && b.hp > 0 || (b.kind === 'wall' && b.z0 >= 2.0))) return false; return true; }
 const flowCache = new Map();
 function flow(lay, x, y) { if (!(lay >= 0 && lay <= 2)) lay = 0;   // v22b: never index a missing floor
   const [cx, cy] = cellOf(x, y), key = lay + ':' + cx + ':' + cy, c = flowCache.get(key); if (c && performance.now() - c.t < 400) return c.d;
+  if (MAP_ID === 'base') { const d = bsFlow(x, y); flowCache.set(key, { t: performance.now(), d }); if (flowCache.size > 60) flowCache.delete(flowCache.keys().next().value); return d; }   // v31: weighted (fence pieces, doors)
   const N = GW * GH, d = [new Int16Array(N).fill(-1), new Int16Array(N).fill(-1), new Int16Array(N).fill(-1)], q = [];
   const push = (l, gx, gy, v) => { if (gx < 0 || gy < 0 || gx >= GW || gy >= GH) return; const i = gy * GW + gx; if (!NAV[l][i] || d[l][i] >= 0) return; d[l][i] = v; q.push([l, gx, gy]); };
   push(lay, cx, cy, 0); if (!q.length) { d[lay][clamp(cy, 0, GH - 1) * GW + clamp(cx, 0, GW - 1)] = 0; q.push([lay, cx, cy]); }
@@ -4439,7 +4443,7 @@ let shots = [], waves = [], pickups = [], stonesFly = [], shards = [], bubbles =
 const AIM = { ox: 0, oy: 0, x: W / 2, y: H / 2, hover: null, hoverT: 0, lock: null, bx: W / 2, by: H / 2, sx: W / 2, sy: H / 2, r: 20, wt: 0, pick: null, flickV: 0 };
 function reset() {
   setNavDims(); build(); setSG(); buildNav(); flowCache.clear();
-  const st = MAP_ID === 'wh' ? [9, 1.4] : [1.0, 1.2];
+  const st = MAP_ID === 'base' ? [13.75, -1.6] : MAP_ID === 'wh' ? [9, 1.4] : [1.0, 1.2];
   player = { x: st[0], y: st[1], z: 0, lay: 0, face: Math.PI / 2, walk: 0, moving: 0, aim: 0, focus: 0, recoil: 0, swayT: 0, cd: 0, hp: 100, weapon: 'pistol', flash: true, grab: null, grabT: 0, struggle: 0, dead: 0, lastMove: 9, stepT: 0, _sideMsg: 0,
     stance: 'stand', act: null, onTop: null, batt: 1, battGrade: 'alk', cells: ['alk', 'zn'], bigLight: false, torches: 2, torchT: 0, stones: 5, stoneMode: false, bandages: 2, footHurt: 0, fear: 0, heart: 0, aimLvl: 2 };
   for (const k in WEAP) if (WEAP[k].gun) { WEAP[k].ammo = WEAP[k].mag; } WEAP.pistol.res = WEAP.shotgun.res = WEAP.rifle_ak.res = Infinity;   // v20 STANDARD (user 2026-12-15): unlimited spare ammo, magazines still need R to reload
@@ -4447,7 +4451,7 @@ function reset() {
   shots = []; waves = []; stonesFly = []; shards = []; bubbles = []; AIM.lock = null; AIM.hover = null; AIM.tgt = null; AIM.asst = 0; AIM.ox = AIM.oy = 0; lightning = { t: 0, next: rnd(12, 25) };
   pickups = MAP_ID === 'wh' ? [{ x: 1.3, y: 2.6, kind: 'ammo' }, { x: 12.2, y: 10.8, kind: 'bandage' }, { x: 16.6, y: 9.6, kind: 'battery' }, { x: 4.2, y: .9, kind: 'stone' }, { x: 4.7, y: .7, kind: 'stone' }, { x: 13, y: 1.0, kind: 'torch' }] : [];
   if (MAP_ID === 'wh') decals.push({ x: 12.6, y: 6.4, z: 0, lay: 0, r: .55, kind: 'pool' }, { x: 13.3, y: 7.1, z: 0, lay: 0, r: .22, kind: 'pool' }, { x: 13.9, y: 7.7, z: 0, lay: 0, r: .16, kind: 'pool' });   // blood decor (DECOR blood_pool / trail)
-  if (ZOMBIES_ON) {
+  if (ZOMBIES_ON && MAP_ID !== 'base') {
     if (MAP_ID === 'wh') {
       // v16 (user: "far too many, anyone would die"): only the first OPT.zn of this list (default 3), set in the Tab panel
       [{ x: 16.2, y: 10.4, face: Math.PI, type: 'walker' },            // in the office: behind the door (03 ง1)
@@ -4557,7 +4561,7 @@ function segPx(x, y, a, b) { const ux = b[0] - a[0], uy = b[1] - a[1], l2 = ux *
 function partPt(J, part) { return part === 'head' ? J.h : part === 'body' ? (J.c && J.p ? [(J.c[0] + J.p[0]) / 2, (J.c[1] + J.p[1]) / 2, (J.c[2] + J.p[2]) / 2] : J.c) : (J.p && J.kl ? [(J.p[0] + J.kl[0]) / 2, (J.p[1] + J.kl[1]) / 2, (J.p[2] + J.kl[2]) / 2] : J.kl); }
 function zPxDist(z, J, sx, sy, only) { let dm = 1e9; for (const [part, a, b, r] of PARTS) { if (only && part !== only) continue; const A = J[a], B = b ? J[b] : J[a]; if (!A || !B) continue; const pa = P(...A), pb = P(...B), rp = FOC * r / Math.max(.1, pa[2]); dm = Math.min(dm, segPx(sx, sy, pa, pb) - rp); } return dm; }
 function seeable(z, dW) {   // v21: same seeing shape as the fog of war (r3 POST seeR): only zombies you can make out get aim help
-  const p = player; if (DAY || p.torchT > 0 && dW < 4.8) return true; if (POWER && MAP_ID === 'wh' && showFloor(p) === 0 && LAMPS_WH.some(([x, y]) => Math.hypot(z.x - x, z.y - y) < 3.2)) return true;
+  const p = player; if (DAY || p.torchT > 0 && dW < 4.8) return true; if (POWER && showFloor(p) === 0 && mapLamps().some(([x, y, r]) => Math.hypot(z.x - x, z.y - y) < r - .6)) return true; if (RUN.raid && bsGlow().some(([x, y, r]) => Math.hypot(z.x - x, z.y - y) < r - .6)) return true;
   const cn = coneOf(), sm = t => t * t * (3 - 2 * t), a = Math.atan2(z.y - p.y, z.x - p.x), da = Math.abs(((a - p.face) % 6.2832 + 9.4248) % 6.2832 - 3.1416);
   const k = sm(clamp((da - cn.ha) / .55, 0, 1)), Rr = da > Math.PI / 2 ? cn.n2 + (cn.n2 * .8 - cn.n2) * sm(clamp((da - Math.PI / 2) / (Math.PI / 2), 0, 1)) : cn.r2 + (cn.n2 - cn.r2) * k; return dW < Rr * .9; }
 function assistPick() { const p = player, f = showFloor(p); if (!p.aim || !OPT.assist) return null;
@@ -4682,6 +4686,7 @@ function updateAct(dt) { const p = player, a = p.act; a.t += dt; const k = clamp
   if (a.name === 'door' && !a.hit && a.t > .3) { a.hit = 1; setDoor(a.door, 1, 1); }
   if (a.name === 'bandage' && !a.hit && a.t > a.dur * .66) { a.hit = 1; p.bandages--; if (OPT.zWound) zbBandage(); else { p.hp = Math.min(100, p.hp + 30); say('พันแผล เลือด +30'); } }
   if (a.name === 'reload' && !a.hit && a.t > a.dur * .8) { a.hit = 1; const wp = WEAP[p.weapon], n = Math.min(wp.mag - wp.ammo, wp.res); wp.ammo += n; wp.res -= n; }
+  if (a.name === 'fix' && a.t >= a.dur) rdFixed(a);   // v31: mend a fence piece
   if (a.t >= a.dur) { skActEnd(a); if (a.name === 'jump') { p.onTop = null; p.z = 0; sfx('stepWood', .6); noise(p, 3); } if (a.name === 'climb') { p.onTop = a.top; p.z = a.top.top; } if (a.name === 'vault') p.z = p.onTop ? p.onTop.top : 0; p.act = null; } }
 const fmtRes = r => r === Infinity ? 'ไม่จำกัด' : r;
 function reload() { const p = player, wp = WEAP[p.weapon]; if (wp.jam) { wp.jam = 0; startAct('reload', .7, { jam: 1 }); sfx('pump', .6); say('แก้ปืนติด', 1); return; } if (!wp.gun || wp.ammo >= wp.mag || wp.res <= 0) return; startAct('reload', wp.long ? 1.4 : 1.0); sfx(p.weapon === 'shotgun' ? 'pump' : p.weapon === 'rifle_ak' ? 'rifleReload' : 'reload'); say('รีโหลด', 1); }
@@ -4802,7 +4807,7 @@ function spaceAct() { const p = player; if (p.stance === 'prone') { p.stance = '
   for (const pr of PROPS[showFloor(p)]) { if (pr.H > 1.0) continue; const tx = p.x + f[0] * .45, ty = p.y + f[1] * .45; if (!(tx > pr.x0 - .05 && tx < pr.x1 + .05 && ty > pr.y0 - .05 && ty < pr.y1 + .05)) continue;
     let x1 = p.x, y1 = p.y; for (let s = .3; s < 2.4; s += .1) { const nx = p.x + f[0] * s, ny = p.y + f[1] * s; if (!(nx > pr.x0 - R && nx < pr.x1 + R && ny > pr.y0 - R && ny < pr.y1 + R) && free(p, p.lay, nx, ny)) { x1 = nx; y1 = ny; break; } }
     if (x1 === p.x && y1 === p.y) { say('ข้ามไม่ได้: อีกฝั่งติดผนัง', 1.4); return; } p.stance = 'stand'; startAct('vault', 1.0, { x0: p.x, y0: p.y, z0: 0, x1, y1, z1: 0 }); return; }
-  for (const c of CRATES) { const tx = p.x + f[0] * .5, ty = p.y + f[1] * .5; if (tx > c.x0 && tx < c.x1 && ty > c.y0 && ty < c.y1) { say('สูงเกินปีนเอง (1.6 ม.) ใช้บันไดลิงด้านซ้าย', 1.6); return; } }
+  for (const c of CRATES) { const tx = p.x + f[0] * .5, ty = p.y + f[1] * .5; if (tx > c.x0 && tx < c.x1 && ty > c.y0 && ty < c.y1) { say(MAP_ID === 'base' ? 'ขึ้นป้อมทางบันไดลิงด้านซ้าย' : 'สูงเกินปีนเอง (1.6 ม.) ใช้บันไดลิงด้านซ้าย', 1.6); return; } }
   say('Space = ปีนข้าม/ปีนขึ้น/กระโดดลง (ไม่มีอะไรให้ปีนตรงนี้)', 1.4); }
 function moveTop(dx, dy) { const p = player, c = p.onTop, m = R * .8; p.x = clamp(p.x + dx, c.x0 + m, c.x1 - m); p.y = clamp(p.y + dy, c.y0 + m, c.y1 - m); }
 function releaseGrab() { const p = player, z = p.grab; p.grab = null; p.struggle = 0; if (!z) return; z.state = 'stagger'; z.t = 0; z.grabCD = 1.6; const a = Math.atan2(z.y - p.y, z.x - p.x); z.kb = [Math.cos(a) * 1.2, Math.sin(a) * 1.2]; if (z.type === 'crawler') { z.state = 'hunt'; z.kb = [0, 0]; } say('ดิ้นหลุด!', 1.2); }
@@ -4832,6 +4837,7 @@ function updateZombies(dt) { const p = player;
     if (z.state === 'stagger') { if (z.t > .6) { z.state = 'hunt'; z.t = 0; } continue; }
     if (z.state === 'grab') { z.face = Math.atan2(p.y - z.y, p.x - z.x); continue; }
     if (z.state === 'lunge' && zbLunge(z, dt, Math.hypot(p.x - z.x, p.y - z.y), true)) continue;   // v22 trial lunge in flight
+    if (z.state === 'gclaw') { rdClaw(z); continue; }   // v31: attacking a guard
     if (z.state === 'climbIn') { if (z.t > 1.0) { const w = z.win; z.x = z.cx; z.y = z.cy; z.outside = 0; knockDown(z); z.t = 0; } continue; }   // falls in head first, then gets up (07 ค2)
     const zt = ZTYPE[z.type] || ZTYPE.walker, fz = showFloor(z), fp = showFloor(p), dp = Math.hypot(p.x - z.x, p.y - z.y), same = fz === fp && Math.abs(z.z - p.z) < 1.4;
     const eye = { x: z.x, y: z.y }, tgtH = p.onTop ? 2.5 : headZ();
@@ -4840,12 +4846,15 @@ function updateZombies(dt) { const p = player;
     if (z.state === 'claw') { z.face = Math.atan2(p.y - z.y, p.x - z.x); if (z.t > .5) { if (!p.dead && dp < .95 && Math.abs(z.z - p.z) < .8 && !p.onTop) zbClaw(z); else { z.state = 'hunt'; z.t = 0; } } continue; }   // 0.5 s wind-up, shove interrupts
     // on the platform: a zombie at the edge right below can pull you down (07 ง2)
     if (p.onTop && !p.act && dp < .75 && Math.random() < (skPk('climb') ? .1 : .35) * dt) { const c = p.onTop; p.onTop = null; p.z = 0; p.x = clamp(z.x + (p.x - z.x) * .5, -99, 99); p.y = z.y + (p.y - z.y) * .5; if (!free(p, 0, p.x, p.y)) { p.x = c.x0 - .3; } p.hp -= 10; sfx('hurt'); say('โดนดึงลงจากที่สูง!'); shake = 6; }
-    if (zbLunge(z, dt, dp, sees)) continue;   // v22 trial: lunge the last 1-2 m
-    if (z.state === 'hunt' && !p.dead && !p.grab && !z.grabCD && dp < (z.type === 'crawler' ? .9 : .8) && Math.abs(z.z - p.z) < .8 && !p.onTop) { z.state = 'claw'; z.t = 0; continue; }
+    const fen = MAP_ID === 'base' && dp < 2.2 && rdFenced(z, p);   // v31: a tall fence piece is between us
+    if (!fen && zbLunge(z, dt, dp, sees)) continue;   // v22 trial: lunge the last 1-2 m
+    if (!fen && z.state === 'hunt' && !p.dead && !p.grab && !z.grabCD && dp < (z.type === 'crawler' ? .9 : .8) && Math.abs(z.z - p.z) < .8 && !p.onTop) { z.state = 'claw'; z.t = 0; continue; }
     if (z.state === 'hunt' && !sees) { z.lost = (z.lost || 0) + dt; if (z.lost > 4) { z.state = 'investigate'; z.giveUp = 8; } }
-    if (scnOn() && z.state === 'hunt' && dp > scnAttr()) { z.state = 'wander'; z.wanderT = 0; }   // v24 trial: past the attraction limit it gives up the chase   // follows ~4 s after losing sight, then searches the last seen spot (rule 04 ฉ10)
+    const rg = MAP_ID === 'base' ? rdZ(z, dt, dp, sees) : null; if (rg === 1) continue;   // v31 raid: guards, the storage, or null = you
+    if (!RUN.raid && scnOn() && z.state === 'hunt' && dp > scnAttr()) { z.state = 'wander'; z.wanderT = 0; }   // v24 trial: past the attraction limit it gives up the chase   // follows ~4 s after losing sight, then searches the last seen spot (rule 04 ฉ10)
     let tx, ty, tl, spd;
-    if (z.state === 'hunt') { tx = z.lost ? z.tx : p.x; ty = z.lost ? z.ty : p.y; tl = z.lost ? (z.tlay ?? z.lay) : p.lay; spd = zt.hunt; }   // v22b freeze fix: a zombie knocked down by a shot gets up hunting without ever seeing you (no tlay) -> flow(undefined) threw and stopped the game loop
+    if (rg) { tx = rg.x; ty = rg.y; tl = 0; spd = zt.inv * 1.15; }
+    else if (z.state === 'hunt') { tx = z.lost ? z.tx : p.x; ty = z.lost ? z.ty : p.y; tl = z.lost ? (z.tlay ?? z.lay) : p.lay; spd = zt.hunt; }   // v22b freeze fix: a zombie knocked down by a shot gets up hunting without ever seeing you (no tlay) -> flow(undefined) threw and stopped the game loop
     else if (z.state === 'investigate') { tx = z.tx; ty = z.ty; tl = z.tlay ?? z.lay; spd = zt.inv; z.giveUp -= dt; if (z.giveUp < 0 || Math.hypot(tx - z.x, ty - z.y) < .4 && z.lay === tl) { z.state = 'wander'; } }
     else { z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = rnd(3, 7); z.tx = z.x + rnd(-1.5, 1.5); z.ty = z.y + rnd(-1.5, 1.5); if (!free(z, z.lay, z.tx, z.ty)) { z.tx = z.x; z.ty = z.y; } } tx = z.tx; ty = z.ty; tl = z.lay; spd = zt.wander; }
     if (z.slow) spd *= .5;   // v16: no runners (07 ก1): a fast zombie only walks faster
@@ -4863,6 +4872,7 @@ function updateZombies(dt) { const p = player;
         const b = blockedBy(z, z.x + dx / dl * .3, z.y + dy / dl * .3); z.bang = (z.bang || 0) + dt;
         if (b && z.bang > 1.2) { z.bang = 0;
           if (b.kind === 'door' && !b.open) { b.hp--; sfx('doorBang', .8); shake = Math.max(shake, 1.5); noise(z, 6); if (b.hp <= 0) { b.broken = 1; b.solid = 0; b.sight = 0; b.draw = 0; sfx('kick', 1); fxSpawn('poof', (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0, { scale: 1.2 }); say('ประตูพัง!'); buildNav(); flowCache.clear(); } }
+          else if (b.kind === 'fence' && b.hp > 0) rdBang(z, b);
           else if (b.kind === 'window' && !b.broken) glassHit(b, false);
           else if (b.kind === 'sill' || (b.kind === 'wall' && b.z0 >= 2.0)) { const w = WINS.find(w => w.sill === b || (Math.abs(w.x0 - b.x0) < .05 && Math.abs(w.x1 - b.x1) < .05 || Math.abs(w.y0 - b.y0) < .05 && Math.abs(w.y1 - b.y1) < .05) && Math.hypot((w.x0 + w.x1) / 2 - z.x, (w.y0 + w.y1) / 2 - z.y) < 1.2); if (w && !w.broken) glassHit(w, false); else if (w && w.broken && z.type !== 'crawler') {
               const ppd = Math.hypot(p.x - (w.x0 + w.x1) / 2, p.y - (w.y0 + w.y1) / 2);
@@ -4880,7 +4890,8 @@ function updateZombies(dt) { const p = player;
   if (!DAY) { lightning.next -= dt; if (lightning.next < 0) { lightning.t = .18; lightning.next = rnd(16, 38); setTimeout(() => sfx('thunder', .8), rnd(700, 2400)); } } lightning.t = Math.max(0, lightning.t - dt);
 }
 // zombies never appear from nothing (07 ฉ5): they spawn far out in the yard, in the dark, and walk in
-function spawnOutside(type, toNoise) { if (!ZOMBIES_ON) return; const p = player; const pts = MAP_ID === 'wh' ? [[-3.3, -3.3], [21.3, -3.3], [-3.3, 15.3], [21.3, 15.3], [9, 15.4], [21.4, 6]] : RUN.site ? [[-2.7, -1.3], [6.7, -1.6], [-2.6, 6.9]] : [[-2.7, -1.3], [6.7, -1.6]];   // v27 full game: + the far end of the alley
+function spawnOutside(type, toNoise) { if (!ZOMBIES_ON || MAP_ID === 'base') return;   // v31: in a raid only the waves come
+  const p = player; const pts = MAP_ID === 'wh' ? [[-3.3, -3.3], [21.3, -3.3], [-3.3, 15.3], [21.3, 15.3], [9, 15.4], [21.4, 6]] : RUN.site ? [[-2.7, -1.3], [6.7, -1.6], [-2.6, 6.9]] : [[-2.7, -1.3], [6.7, -1.6]];   // v27 full game: + the far end of the alley
   pts.sort((a, b) => Math.hypot(b[0] - p.x, b[1] - p.y) - Math.hypot(a[0] - p.x, a[1] - p.y)); const inR = scnOn() ? pts.filter(q => Math.hypot(q[0] - p.x, q[1] - p.y) <= scnAttr()) : []; const s = inR.length ? inR[(Math.random() * Math.min(2, inR.length)) | 0] : pts[(Math.random() * 2) | 0];   // v24 trial: walk in from the far corners that are still within the attraction limit
   const z = addZ({ x: s[0], y: s[1], lay: 0, face: 0, outside: 1, type: type || 'walker' }); if (z && toNoise && !(scnOn() && Math.hypot(s[0] - p.x, s[1] - p.y) > scnAttr())) { z.state = 'investigate'; z.tx = p.x; z.ty = p.y; z.tlay = p.lay; z.giveUp = 25; } return z; }
 // ---------- stick figure ("ก้างปลา") at the new angle: 3D joints projected, no rig ----------
@@ -4915,7 +4926,7 @@ function zGeom(z) { const m = M3.ready && M3.head(z);
 const angD = (a, b) => Math.abs(((a - b) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
 function seeR(a) { const c = coneOf(), da = angD(a, player.face), side = c.n2, back = c.n2 * .8, front = c.r2;   // radius of the "seeing" shape in direction a
   const k = sm(clamp((da - c.ha) / .55, 0, 1)); const s = mix(front, side, k); return da > Math.PI / 2 ? mix(side, back, sm(clamp((da - Math.PI / 2) / (Math.PI / 2), 0, 1))) : s; }
-function lampLight(x, y) { if (!POWER || MAP_ID !== 'wh') return 0; let l = 0; for (const [lx, ly] of LAMPS_WH) l = Math.max(l, clamp((3.8 - Math.hypot(x - lx, y - ly)) / 2.4, 0, 1) * .85); return l; }
+function lampLight(x, y) { if (!POWER) return 0; let l = 0; for (const [lx, ly, r] of mapLamps()) l = Math.max(l, clamp((r - Math.hypot(x - lx, y - ly)) / 2.4, 0, 1) * .85); return l; }
 function lightAt(x, y) { const p = player, d = Math.hypot(x - p.x, y - p.y), R = seeR(Math.atan2(y - p.y, x - p.x));
   let l = clamp((R - d) / (R * .6), 0, 1); l = Math.max(l, lampLight(x, y), DAY ? .6 : 0);
   if (p.torchT > 0) l = Math.max(l, clamp((4.8 - d) / 2.4, 0, 1) * .85); return l; }
@@ -4984,14 +4995,14 @@ function hud(f) { const p = player, wp = WEAP[p.weapon], wh = MAP_ID === 'wh';
   // top-left: weapon, ammo, stance, aim height
   g.font = '600 17px system-ui,"Noto Sans Thai",sans-serif'; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillStyle = '#d8d3c4';
   g.fillText(p.stoneMode ? `ก้อนหิน x${p.stones} (X เก็บ)` : wp.gun ? `${wp.name}  ${wp.ammo}/${wp.mag} · สำรอง ${fmtRes(wp.res)}` : wp.name, 22, 18);
-  g.font = '14px system-ui,sans-serif'; g.fillStyle = '#b9b4a6'; g.fillText(`ท่า: ${{ stand: 'ยืน', crouch: 'ย่อ (C)', prone: 'หมอบคลาน (Z)' }[p.stance]}${p.onTop ? ' · บนกองพาเลท' : ''}${p.footHurt > 0 ? ' · เท้าบาด' : ''}`, 22, 42);
+  g.font = '14px system-ui,sans-serif'; g.fillStyle = '#b9b4a6'; g.fillText(`ท่า: ${{ stand: 'ยืน', crouch: 'ย่อ (C)', prone: 'หมอบคลาน (Z)' }[p.stance]}${p.onTop ? (MAP_ID === 'base' ? ' · บนป้อมยาม' : ' · บนกองพาเลท') : ''}${p.footHurt > 0 ? ' · เท้าบาด' : ''}`, 22, 42);
   if (p.aim) { g.fillStyle = '#e8c870'; g.fillText(`เล็ง ${Math.round(p.focus * 100)}% · ท่าเล็ง: ${LVL_TH[p.aimLvl]} (${Math.round(p.aimPitch || 0)}°)${AIM.lock ? ' · ล็อก' + PART_TH[AIM.lock.part] : ''}`, 22, 62); }
   // ECG heart (fear) top-left under
   ecgPh += (p.heart / 60) * (1 / 60); const beat = ecgPh % 1; ECG[ecgI = (ecgI + 1) % 160] = beat < .06 ? Math.sin(beat / .06 * Math.PI) * (beat < .03 ? 1 : -.4) : 0;
   g.strokeStyle = p.heart > 110 ? '#e0584a' : '#6fcf8a'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 160; i++) { const v = ECG[(ecgI + 1 + i) % 160]; i ? g.lineTo(22 + i, 104 - v * 14) : g.moveTo(22, 104 - v * 14); } g.stroke();
   g.fillStyle = '#b9b4a6'; g.fillText(`${Math.round(p.heart)} bpm`, 190, 96);
   // top-right: where, settings, filter
-  const where = wh ? (p.x < 0 || p.x > WH.w || p.y < 0 || p.y > WH.d ? 'ลานรอบโกดัง' : p.x > 13.5 && p.y > 8.5 ? 'โกดัง · ห้องออฟฟิศ' : p.x > 11.3 && p.x < 13.3 && p.y > 9.5 ? 'โกดัง · ห้องน้ำพนักงาน' : 'โกดังทดสอบ 18 x 12 ม.')
+  const where = MAP_ID === 'base' ? bsWhere(p) : wh ? (p.x < 0 || p.x > WH.w || p.y < 0 || p.y > WH.d ? 'ลานรอบโกดัง' : p.x > 13.5 && p.y > 8.5 ? 'โกดัง · ห้องออฟฟิศ' : p.x > 11.3 && p.x < 13.3 && p.y > 9.5 ? 'โกดัง · ห้องน้ำพนักงาน' : 'โกดังทดสอบ 18 x 12 ม.')
     : p.lay === 2 ? 'บันได' : f === 1 ? 'ชั้น 2 · ห้องโถงบน' : p.y < 0 ? 'ทางเท้าหน้าตึก' : p.x < 0 ? 'ซอยข้างตึก' : 'ชั้น 1 · หน้าร้าน';
   g.textAlign = 'right'; g.font = '600 17px system-ui,sans-serif'; g.fillStyle = '#d8d3c4'; g.fillText(where, W - 22, 18); g.font = '14px system-ui,sans-serif'; g.fillStyle = '#8f8b80';
   g.fillText(`${ZOMBIES_ON ? 'มีซอมบี้ ' + zombies.filter(z => z.state !== 'dead').length + ' ตัว' : 'ไม่มีซอมบี้'} · ${DAY ? 'กลางวัน' : 'กลางคืน'} · ${POWER ? 'ไฟติด' : 'ไฟดับ'} · Tab ตั้งค่า · H ปุ่ม`, W - 22, 42);
@@ -5145,7 +5156,7 @@ function dadoRail(b) { const t = .025, z0 = b.z0 + 1.17, z1 = b.z0 + 1.23, inn =
     if (f === 'S') { bb.y1 = b.y0; bb.y0 = b.y0 - t; } if (f === 'N') { bb.y0 = b.y1; bb.y1 = b.y1 + t; } if (f === 'W') { bb.x1 = b.x0; bb.x0 = b.x0 - t; } if (f === 'E') { bb.x0 = b.x1; bb.x1 = b.x1 + t; }
     if ((f === 'S' || f === 'N') && b.x1 - b.x0 < .3) continue; if ((f === 'W' || f === 'E') && b.y1 - b.y0 < .3) continue;
     const m = meshBox(bb, lam('#c2a552'), [f, 'T', 'B']); m.castShadow = false; g.add(m); } return g; }
-function surfApply() { const m = SURF.mode(), wh = MAP_ID === 'wh'; MAT_WALL.map = m === 2 ? (wh ? TEX_B_WALL : TEX_B_SHOPWALL) : m === 1 ? TEX_A_WALL : TEX_PLASTER; MAT_OUT.map = m === 2 ? (wh ? TEX_B_OUT : TEX_B_SHOPOUT) : TEX_OUTER; MAT_WALL.needsUpdate = MAT_OUT.needsUpdate = true;
+function surfApply() { const m = SURF.mode(), wh = MAP_ID === 'wh'; MAT_WALL.map = m === 2 ? (MAP_ID === 'base' ? TEX_BS_IN : wh ? TEX_B_WALL : TEX_B_SHOPWALL) : m === 1 ? TEX_A_WALL : TEX_PLASTER; MAT_OUT.map = m === 2 ? (MAP_ID === 'base' ? TEX_BS_OUT : wh ? TEX_B_OUT : TEX_B_SHOPOUT) : TEX_OUTER; MAT_WALL.needsUpdate = MAT_OUT.needsUpdate = true;
   MAT_B_LEDGE.map = MAT_WALL.map; MAT_B_LEDGE.needsUpdate = true; TEX_CRATE.magFilter = THREE.NearestFilter; TEX_CRATE.minFilter = m === 2 ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter; TEX_CRATE.needsUpdate = true;
  }
 // B floor: repaint the warehouse slab as pixel art after the normal floor drawing (joints as 2-px bevels, speckle, nearest filter)
@@ -5214,6 +5225,8 @@ function buildLevel() {
     b._r = null; if (b.kind === 'prop') continue;
     if (b.kind === 'door') { LVL.dyn.push(b); continue; } if (b.kind === 'window') { LVL.dyn.push(b); continue; }
     if (!b.draw) { if (b.shadowOnly) { const sh = new THREE.Mesh(boxGeo(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, ALLF.map(x => [x, 0])), SHADOW_ONLY); sh.castShadow = true; addTo(f, sh); } continue; }   // eye/light blocker that is never drawn (above the camera-side door)
+    if (b.kind === 'fence' && b.max) { LVL.dyn.push(b); continue; }   // v31: a fence piece that can be torn down
+    if (b.kind === 'post' || b.kind === 'fire' || b.kind === 'tower' || b.kind === 'car') { addTo(f, bsMesh(b)); continue; }
     if (b.kind === 'fence') { addTo(f, fenceMesh(b)); continue; } if (b.kind === 'rail') { addTo(f, railMesh(b)); continue; } if (b.kind === 'ladder') { addTo(f, ladderMesh(b)); continue; }
     if (b.kind === 'shutter') { const m = shutterMesh(b); addTo(f, m); boxRec(b, m); continue; }
     if (b.kind === 'crate') { const m = meshBox(b, fc => fc === 'T' ? lam('#7a5e3e') : MAT_CRATE); addTo(f, m); boxRec(b, m); continue; }
@@ -5227,7 +5240,7 @@ function buildLevel() {
     if ((b.kind === 'wall' || b.kind === 'part') && b.z1 - b.z0 > 1.5 && Math.abs(b.z0 - f * FLR) < .01) { addTo(f, baseboard(b)); if (SURF.mode() && b.z1 - b.z0 > 2) addTo(f, dadoRail(b)); }
   }
   // floors, outside ground, grid, ceiling (shadow caster only in the top view: rule 02 ค22; seen from the shoulder view: user 2026-12-14)
-  if (wh) buildFloorWH(); else buildFloorShop();
+  if (MAP_ID === 'base') bsFloor(); else if (wh) buildFloorWH(); else buildFloorShop();
   buildGrid(); buildCeiling(); buildProps(); buildStatic(); buildOcc();
   for (const b of LVL.dyn) syncDyn(b, true);
 }
@@ -5290,7 +5303,7 @@ function buildFloorShop() {
 function buildGrid() { const g = new THREE.Group(); g.name = 'grid'; const C1 = 0x6cc4d8, lines = (pts, col, op, dash) => { const geo = new THREE.BufferGeometry().setFromPoints(pts.map(p => V3(...p)));
     const m = dash ? new THREE.LineDashedMaterial({ color: col, transparent: true, opacity: op, dashSize: dash[0], gapSize: dash[1], depthWrite: false }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
     const l = new THREE.LineSegments(geo, m); if (dash) l.computeLineDistances(); return l; };
-  const wh = MAP_ID === 'wh', X1 = wh ? WH.w : 4, Y1 = wh ? WH.d : 7, z = .006, seg = [], seg2 = [];
+  const X1 = scnRect().x1, Y1 = scnRect().y1, z = .006, seg = [], seg2 = [];
   for (let x = 0; x <= X1 + .001; x += .5) (x % 1 ? seg2 : seg).push([x, 0, z], [x, Y1, z]); for (let y = 0; y <= Y1 + .001; y += .5) (y % 1 ? seg2 : seg).push([0, y, z], [X1, y, z]);
   g.add(lines(seg, C1, .14), lines(seg2, C1, .08), lines([[1, 0, z], [1, Y1, z], [X1 - 1, 0, z], [X1 - 1, Y1, z]], 0xf2b84b, .7, [.3, .25]));
   const fw = [{ len: X1, pt: (u, h) => [u, Y1 - .006, h] }, { len: Y1, pt: (u, h) => [.006, u, h] }, { len: Y1, pt: (u, h) => [X1 - .006, u, h] }], ws = [], hl = [], r2 = [], a25 = [];
@@ -5299,11 +5312,11 @@ function buildGrid() { const g = new THREE.Group(); g.name = 'grid'; const C1 = 
     const wg = new THREE.Group(); wg.add(lines(ws, C1, .1), lines(hl, C1, .3), lines(r2, 0xff5a4e, .45, [.4, .2]), lines(a25, 0xf2b84b, .4, [.2, .3])); g.add(wg); LVL.wallGrid[['N', 'W', 'E'][i]] = wg; });
   g.visible = GRID_ON; addTo(0, g); LVL.grid = g; }
 // roof / ceiling: always a shadow caster (lamps hang under it, moonlight only comes in through windows); drawn only in the shoulder view
-function buildCeiling() { const wh = MAP_ID === 'wh', X1 = wh ? WH.w : 4, Y1 = wh ? WH.d : 7, T = .35;
+function buildCeiling() { const wh = MAP_ID === 'wh', X1 = scnRect().x1, Y1 = scnRect().y1, T = MAP_ID === 'base' ? .2 : .35;
   const tex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#3c4245'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.3)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(40,30,20,.3)'; g.fillRect(20, 30, 12, 8); }, 1);
   const vis = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
   const make = (f, z) => { const geo = boxGeo(-T, -T, z, X1 + T, Y1 + T, z + .15, ALLF.map(x => [x, 0]), 2); const m = new THREE.Mesh(geo, SHADOW_ONLY); m.castShadow = true; m.userData.vis = vis; addTo(f, m); return m; };
-  LVL.ceil = wh ? [make(0, HC)] : [make(0, HC), make(1, FLR + HC)];
+  LVL.ceil = MAP_ID !== 'shop' ? [make(0, HC)] : [make(0, HC), make(1, FLR + HC)];
   LVL.beams = new THREE.Group(); if (wh) for (let x = 3; x < X1; x += 3) LVL.beams.add(meshBox({ x0: x - .1, x1: x + .1, y0: 0, y1: Y1, z0: HC - .4, z1: HC }, lam('#2b2f31')));
   LVL.beams.visible = false; addTo(0, LVL.beams); }
 // props from the prop lab: their faces (locked sizes, 01 ก13) as real meshes, vertex colours, see-through glass faces kept
@@ -5312,7 +5325,7 @@ function facesMesh(faces) { const P3 = [], N3 = [], C3 = [], P3a = [], N3a = [],
   const g = new THREE.Group(); const mk = (P, N, Cc, tr) => { if (!P.length) return; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!tr, opacity: tr ? .35 : 1, depthWrite: !tr })); m.castShadow = !tr; m.receiveShadow = true; g.add(m); };
   mk(P3, N3, C3, 0); mk(P3a, N3a, C3a, 1); return g; }
-function buildProps() { for (const f of [0, 1]) for (const pr of PROPS[f]) { const g = facesMesh(pr.faces); for (const k of pr.kids) g.add(facesMesh(k.faces)); pr._g = g; addTo(f, g); } }
+function buildProps() { for (const f of [0, 1]) for (const pr of PROPS[f]) { const g = facesMesh(pr.dark ? pr.faces.map(q => Object.assign({}, q, { c: '#' + new THREE.Color(q.c).multiplyScalar(.35).getHexString() })) : pr.faces); for (const k of pr.kids) g.add(facesMesh(k.faces)); pr._g = g; addTo(f, g); } }
 // static extras: breaker box, exit lamps, puddle drip
 function buildStatic() { LVL.exitL = []; if (MAP_ID === 'wh') { const sw = new THREE.Group(); sw.add(meshBox({ x0: 0, x1: .08, y0: SWITCH_WH.y - .15, y1: SWITCH_WH.y + .15, z0: SWITCH_WH.z - .2, z1: SWITCH_WH.z + .2 }, lam('#4c5254')));
     const lev = meshBox({ x0: .08, x1: .14, y0: -.015, y1: .015, z0: -.015, z1: .14 }, lam('#d0563f')); lev.position.set(0, SWITCH_WH.y, SWITCH_WH.z); sw.add(lev); LVL.lever = lev; addTo(0, sw); }
@@ -5336,10 +5349,10 @@ function syncOcc(f) { const key = occKey(f); if (key === LVL.occKey) return; LVL
   if (MAP_ID === 'shop' && f === 1) for (const [x0, y0, x1, y1] of [[0, 0, 4, STAIR.y0], [0, STAIR.y0, STAIR.x0, STAIR.y1], [0, STAIR.y1, 4, 7]]) add(x0, y0, FLR - .2, x1, y1, FLR - .01);   // looking down the stair hole only
 }
 // doors and windows change (open, banged, broken, cracked): rebuilt when their state key changes
-function dynKey(b) { return [b.x0, b.y0, b.x1, b.y1, b.open, b.broken, b.crack, b.cleared, b.hp > (({ glass: 5, metal: 9, wood: 7, toilet: 6 })[b.mat] || 9) - 2 ? 1 : 0].join(','); }
+function dynKey(b) { return (b.kind === 'fence' ? 'f' + Math.ceil(b.hp / b.max * 5) + ',' : '') + [b.x0, b.y0, b.x1, b.y1, b.open, b.broken, b.crack, b.cleared, b.hp > (({ glass: 5, metal: 9, wood: 7, toilet: 6 })[b.mat] || 9) - 2 ? 1 : 0].join(','); }
 function syncDyn(b, force) { const k = dynKey(b); if (!force && b._k === k) return; b._k = k; const f = b.f;
   if (b._r && b._r.mesh) { LVL.floors[f].remove(b._r.mesh); b._r.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  let m = null; if (b.kind === 'door') m = doorMesh(b); else if (b.kind === 'window') m = paneMesh(b); if (!m) { b._r = null; return; }
+  let m = null; if (b.kind === 'door') m = doorMesh(b); else if (b.kind === 'window') m = paneMesh(b); else if (b.kind === 'fence') m = bsFenceMesh(b); if (!m) { b._r = null; return; }
   addTo(f, m); boxRec(b, m); }
 function doorMesh(b) { if (!b.draw || b.broken) return null; const g = new THREE.Group(); let bb = b; if (b.south && !b.open) bb = Object.assign({}, b, { z1: b.z0 + .45 });   // camera-side door = part of the low ledge (03 ข4)
   const big = b.ax === 'x' ? b.x1 - b.x0 > .3 : b.y1 - b.y0 > .3, glass = b.mat === 'glass';
@@ -5372,8 +5385,9 @@ LI.flash.castShadow = true; LI.flash.shadow.mapSize.set(1024, 1024); LI.flash.sh
 LI.torch.castShadow = true; LI.torch.shadow.mapSize.set(512, 512); LI.torch.shadow.bias = -.002;
 LI.yard.castShadow = true; LI.yard.shadow.mapSize.set(1024, 1024);
 function buildLamps() { for (const l of LI.lamps) { SC.remove(l, l.target); l.dispose(); } LI.lamps = [];
-  const list = MAP_ID === 'wh' ? LAMPS_WH.map(([x, y]) => [x, y, HC - .15]) : [[2, 3.5, HC - .1], [2, 3.5, FLR + HC - .1]];
-  list.forEach(([x, y, z], i) => { const s = new THREE.SpotLight(0xfff1d6, 0, 9, 1.05, .75, 1.6); s.position.set(x, y, z); s.target.position.set(x, y, 0); s.castShadow = true; s.shadow.mapSize.set(512, 512); s.shadow.bias = -.001; s.shadow.normalBias = .03; s.userData.i = i; s.userData.f = MAP_ID !== "wh" && z > FLR ? 1 : 0; SC.add(s, s.target); LI.lamps.push(s); }); }
+  const base = MAP_ID === 'base', mc = LI.moon.shadow.camera, ms = base ? 27 : 18; if (mc.right !== ms) { Object.assign(mc, { left: -ms, right: ms, top: ms, bottom: -ms }); mc.updateProjectionMatrix(); }   // v31: the yard is bigger than the older scenes
+  const list = base ? BS_LAMPS : MAP_ID === 'wh' ? LAMPS_WH.map(([x, y]) => [x, y, HC - .15]) : [[2, 3.5, HC - .1], [2, 3.5, FLR + HC - .1]];
+  list.forEach(([x, y, z, tx, ty, fr], i) => { const s = new THREE.SpotLight(0xfff1d6, 0, 9, 1.05, .75, 1.6); s.position.set(x, y, z); s.target.position.set(tx === undefined ? x : tx, ty === undefined ? y : ty, 0); if (fr > 5) { s.distance = 20; s.angle = 1.1; s.userData.k = 2.2; } s.castShadow = true; s.shadow.mapSize.set(512, 512); s.shadow.bias = -.001; s.shadow.normalBias = .03; s.userData.i = i; s.userData.f = MAP_ID === 'shop' && z > FLR ? 1 : 0; SC.add(s, s.target); LI.lamps.push(s); }); }
 // ---------------------------------------------------------------- characters: live skinned models (player = slim male v4 + outfit c1m + hair v1, zombies = 2 samples)
 const M3 = { ready: false, dt: 0, frame: 0, all: [] };
 const CH = { tplP: null, tplZ: [], clipsP: {}, clipsZ: {}, WM: {}, weapons: {} };
@@ -5397,7 +5411,7 @@ async function loadChars() {
   // v24b (user 2026-12-17 "การเดินยิง ต้องทำให้ขาขยับด้วย ก็แค่แบ่งช่วงครึ่งล่าง"): legs-only copies of the walk clips for the lower-body layer
   for (const k of ['Walk_Loop', 'Crouch_Fwd_Loop']) { const c = CH.clipsP[k]; CH.legsP = CH.legsP || {}; CH.legsP[k] = new THREE.AnimationClip('legs_' + k, c.duration, c.tracks.filter(t => LEG_RE.test(t.name))); }
   M3.ready = true; chStatus('3D จริง (WebGL)'); }
-const ACT_CLIP = { swing: 'Bat_Swing', stomp: 'Stomp', shove: 'Shove', throw: 'OverhandThrow', vault: 'Vault', climb: 'ClimbUp_1m', jump: 'Jump_Land', search: 'Search_Loop', pick: 'Search_Loop', door: 'Interact', bandage: 'Consume', reload: 'Pistol_Reload' };
+const ACT_CLIP = { swing: 'Bat_Swing', stomp: 'Stomp', shove: 'Shove', throw: 'OverhandThrow', vault: 'Vault', climb: 'ClimbUp_1m', jump: 'Jump_Land', search: 'Search_Loop', pick: 'Search_Loop', fix: 'Interact', door: 'Interact', bandage: 'Consume', reload: 'Pistol_Reload' };
 function makeChar(kind, e) { const zi = (e.zid || 0) % 2, tpl = kind === 'p' ? CH.tplP : CH.tplZ[zi]; const root = new THREE.Group(), inner = skClone(tpl);
   inner.rotation.x = Math.PI / 2; inner.scale.setScalar(kind === 'p' ? 1.75 / 1.767 : 1); root.add(inner); SC.add(root);
   const m = { root, inner, kind, clips: kind === 'p' ? CH.clipsP : CH.clipsZ[zi ? 'zf' : 'zm'], mixer: new THREE.AnimationMixer(inner), cur: null, name: '', bones: {}, prop: null, propId: '', extra: null, extraId: '' };
@@ -5424,8 +5438,8 @@ function pickP(e, m) { const torch = e.torchT > 0, lamp = e.flash && !torch && e
 function pickZ(e, m) { const s = e.state, zt = ZTYPE[e.type] || ZTYPE.walker; m.wantExtra = '';
   if (s === 'dead') return play(m, 'Death02', { once: 1, fade: .08 }); if (s === 'lie') { play(m, 'Hit_Knockback', { once: 1 }); m.cur.time = m.cur.getClip().duration; return; }
   if (s === 'down') return play(m, 'Hit_Knockback', { once: 1, fade: .06 }); if (s === 'rise') return play(m, 'LayToIdle', { once: 1, fade: .1, ts: 1.53 / 1.1 });
-  if (e.type === 'crawler') { if (s === 'claw' || s === 'grab') return play(m, 'Zombie_Crawl_Grab'); const spd = s === 'hunt' ? zt.hunt : s === 'investigate' ? zt.inv : zt.wander; return play(m, 'Zombie_Crawl', { ts: spd / .32 * (e.slow ? .5 : 1) }); }
-  if (s === 'climbIn') return play(m, 'Zombie_Crawl', { ts: 1.4 });
+  if (e.type === 'crawler') { if (s === 'claw' || s === 'gclaw' || s === 'grab') return play(m, 'Zombie_Crawl_Grab'); const spd = s === 'hunt' ? zt.hunt : s === 'investigate' ? zt.inv : zt.wander; return play(m, 'Zombie_Crawl', { ts: spd / .32 * (e.slow ? .5 : 1) }); }
+  if (s === 'climbIn') return play(m, 'Zombie_Crawl', { ts: 1.4 }); if (s === 'gclaw') return play(m, 'Zombie_Scratch', { ts: 1.4 });
   if (s === 'lunge') return play(m, 'Zombie_Rush', { ts: 1.4 }); if (s === 'claw') return play(m, 'Zombie_Scratch', { ts: 1.6 }); if (s === 'grab') return play(m, 'Zombie_Bite'); if (s === 'stagger') return play(m, 'Hit_Chest', { once: 1, fade: .05, ts: .55 });
   const spd = s === 'hunt' ? zt.hunt : s === 'investigate' ? zt.inv : zt.wander; return play(m, 'Zombie_Walk_Fwd_Loop', { ts: Math.min(2.1, spd / .5) * (e.slow ? .5 : 1) }); }
 const _v = V3(0, 0, 0), _w = V3(0, 0, 0), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ax = V3(0, 0, 0);
@@ -5482,8 +5496,8 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.
   J.c = get('spine_03'); J.p = get('pelvis'); J.kl = get('calf_l'); J.kr = get('calf_r'); J.fl = get('foot_l'); J.fr = get('foot_r');
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
-M3.gc = () => { const live = new Set([player].concat(zombies).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v30 three.js · ' + t; }
+M3.gc = () => { const live = new Set([player].concat(zombies, RUN.raid ? RD.guards : []).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v31 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5492,7 +5506,7 @@ function pool(arr, key, make) { FX[key] = FX[key] || []; const P = FX[key]; whil
 const RAIN3 = { geo: new THREE.BufferGeometry(), drops: [] };
 { const n = 260; RAIN3.pos = new Float32Array(n * 6); RAIN3.geo.setAttribute('position', new THREE.BufferAttribute(RAIN3.pos, 3)); for (let i = 0; i < n; i++) RAIN3.drops.push({ x: 0, y: 0, z: -1, v: rnd(7, 9) });
   RAIN3.mesh = new THREE.LineSegments(RAIN3.geo, new THREE.LineBasicMaterial({ color: 0xaabed2, transparent: true, opacity: .4 })); RAIN3.mesh.frustumCulled = false; SC.add(RAIN3.mesh); }
-function inBuilding(x, y) { return MAP_ID === 'wh' ? x > -.4 && x < WH.w + .4 && y > -.4 && y < WH.d + .4 : x > -.4 && x < 4.4 && y > -.35 && y < 7.4; }
+function inBuilding(x, y) { return MAP_ID === 'base' ? x > -.4 && x < BS.hx1 + .4 && y > (x < BS.porch[1] + .2 ? BS.porch[2] - .1 : -.4) && y < BS.hy1 + .4 : MAP_ID === 'wh' ? x > -.4 && x < WH.w + .4 && y > -.4 && y < WH.d + .4 : x > -.4 && x < 4.4 && y > -.35 && y < 7.4; }
 function syncFX(dt) { const f = showFloor(player);
   pool(decals, 'decal', () => { const m = new THREE.Mesh(GEO_DISC, MAT_POOL); m.receiveShadow = true; return m; }).forEach((m, i) => { const d = decals[i]; if (!d) return; m.position.set(d.x, d.y, d.z + .004 + i * .0001); m.scale.set(d.r, d.r * .8, 1); m.visible = d.lay === f || f === 1; });
   pool(shards, 'shard', () => { const g = new THREE.BufferGeometry().setFromPoints([V3(.06, 0, 0), V3(-.03, .04, 0), V3(-.02, -.04, 0)]); g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xcde1eb, side: THREE.DoubleSide })); }).forEach((m, i) => { const s = shards[i]; if (!s) return; m.position.set(s.x, s.y, .006); m.rotation.z = s.a; m.scale.setScalar(s.s / .06 * .5 + .5); });
@@ -5505,7 +5519,7 @@ function syncFX(dt) { const f = showFloor(player);
   for (const it of pk) gl.push([it.x, it.y, .2, it.x * 5]);
   pool(gl, 'glint', () => new THREE.Sprite(new THREE.SpriteMaterial({ map: GLINT_TEX, color: 0xffe9a8, transparent: true, depthWrite: false }))).forEach((s, i) => { const q = gl[i]; if (!q) return; const a = (Math.sin(game.t * 4 + q[3]) + 1) / 2; s.position.set(q[0], q[1], q[2]); s.scale.setScalar(.18 + a * .12); s.material.opacity = .4 + .6 * a; });
   // rain outside only (never inside the building), drip from the roof leak inside (ceiling itself not drawn, 02 ค22)
-  const wh = MAP_ID === 'wh'; for (let i = 0; i < RAIN3.drops.length; i++) { const d = RAIN3.drops[i]; d.z -= d.v * dt; if (d.z < 0) { d.z = rnd(.6, 1.3); let k = 0; do { d.x = wh ? rnd(-4, 22) : rnd(-3.2, 7.4); d.y = wh ? rnd(-4, 16) : rnd(-5.5, 0); } while ((inBuilding(d.x, d.y) || (d.y > -.6 && d.y < (wh ? 12.4 : 7.4) && d.x > -.6 && d.x < (wh ? 18.6 : 4.6))) && k++ < 30); }
+  const wh = MAP_ID === 'wh', bs = MAP_ID === 'base'; for (let i = 0; i < RAIN3.drops.length; i++) { const d = RAIN3.drops[i]; d.z -= d.v * dt; if (d.z < 0) { d.z = rnd(.6, 1.3); let k = 0; do { if (bs) { d.x = player.x + rnd(-10, 10); d.y = player.y + rnd(-9, 11); continue; } d.x = wh ? rnd(-4, 22) : rnd(-3.2, 7.4); d.y = wh ? rnd(-4, 16) : rnd(-5.5, 0); } while ((inBuilding(d.x, d.y) || !bs && (d.y > -.6 && d.y < (wh ? 12.4 : 7.4) && d.x > -.6 && d.x < (wh ? 18.6 : 4.6))) && k++ < 30); }
     const o = i * 6; RAIN3.pos[o] = d.x; RAIN3.pos[o + 1] = d.y; RAIN3.pos[o + 2] = d.z; RAIN3.pos[o + 3] = d.x; RAIN3.pos[o + 4] = d.y; RAIN3.pos[o + 5] = d.z + .25; }
   RAIN3.geo.attributes.position.needsUpdate = true; RAIN3.mesh.visible = f === 0;
   syncWater(dt, f, wh);
@@ -5518,7 +5532,7 @@ const WATER = { rings: [], drops: [], t: 0, dripT: 0, key: '' };
 const MAT_PUD = new THREE.MeshLambertMaterial({ color: 0x0c1420, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
 const GEO_RING = new THREE.RingGeometry(.84, 1, 28), GEO_WDROP = new THREE.BoxGeometry(.022, .022, .03), MAT_WDROP = new THREE.MeshBasicMaterial({ color: 0xcef4ff });
 const GEO_STREAK = new THREE.BoxGeometry(.018, .018, .11);
-function waterPuddles(wh) { return wh ? [[6, 6.5, .34, 1], [3, -2.2, .7], [8.5, -1.5, .55], [13, -2.8, .8], [16.5, -1.2, .5], [-2, 4, .6], [20, 7, .65]] : [[2.4, 4.6, .3, 1], [.6, -1.6, .55], [2.8, -2.6, .7], [5.8, -1.2, .5]]; }
+function waterPuddles(wh) { return MAP_ID === 'base' ? [[22.2, .9, .3, 1], [8, -6.4, .8], [16.6, -4.6, .6], [21, -9.6, .7], [2, -10.6, .6], [14, -15, .9], [25, -14.6, .7]] : wh ? [[6, 6.5, .34, 1], [3, -2.2, .7], [8.5, -1.5, .55], [13, -2.8, .8], [16.5, -1.2, .5], [-2, 4, .6], [20, 7, .65]] : [[2.4, 4.6, .3, 1], [.6, -1.6, .55], [2.8, -2.6, .7], [5.8, -1.2, .5]]; }
 function waterSplash(x, y, r, n, big) { const g = WATER.rings.find(q => q.t >= q.life); if (g) { g.x = x; g.y = y; g.t = 0; g.life = big ? .75 : .55; g.r = r; }
   for (let i = 0; i < n; i++) { const d = WATER.drops.find(q => q.t >= q.life); if (!d) break; const a = rnd(0, Math.PI * 2), v = rnd(.25, big ? .8 : .5); d.x = x; d.y = y; d.z = .01; d.vx = Math.cos(a) * v; d.vy = Math.sin(a) * v; d.vz = rnd(big ? 1.1 : .7, big ? 1.8 : 1.2); d.t = 0; d.life = .5; } }
 function syncWater(dt, f, wh) { const W = WATER, key = MAP_ID + ':' + LVL.ver;
@@ -5579,7 +5593,7 @@ const POST = new THREE.ShaderMaterial({ uniforms: { tC: { value: RT.texture }, t
       vis = max(vis, showAll); visOut = vis;
       if (scnM > .5 && vis < .5) { float inR = step(scnR.x, wp.x) * step(wp.x, scnR.z) * step(scnR.y, wp.y) * step(wp.y, scnR.w); hideS = scnM < 1.5 ? 1. - inR : inR; }   // v24 trial: the other scene is black unless the eye sees it (through an opening)
       vec2 d2 = wp.xy - pl.xy; float dd = length(d2), R = seeR(atan(d2.y, d2.x)); float l = clamp((R - dd)/(R*.6), 0., 1.);
-      float lamp = 0.; for (int i = 0; i < 10; i++) { if (i >= nl) break; lamp = max(lamp, clamp((3.8 - length(wp.xy - lamps[i].xy))/2.4, 0., 1.)*.85); }
+      float lamp = 0.; for (int i = 0; i < 10; i++) { if (i >= nl) break; lamp = max(lamp, clamp((lamps[i].z - length(wp.xy - lamps[i].xy))/2.4, 0., 1.)*.85); }
       l = max(max(l, lamp), dayK); if (torchR > 0.) l = max(l, clamp((torchR - dd)/2.4, 0., 1.)*.85);
       lit = vis * max(.26, l); } }
     vec3 s = toS(c) * 255.; vec3 g;
@@ -5631,18 +5645,22 @@ function syncWorld() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh';
   if (M3.ready) { M3.dt = running ? __dt : 0;
     poseChar(p, 'p'); p._m.root.visible = true; setAlphaChar(p._m, 1);   // v19 (user 2026-12-15, rule 04 ซ7): never faded in the over-the-shoulder view (was .5)
     for (const z of zombies) { if (!scnZVis(z)) { if (z._m) z._m.root.visible = false; continue; } const m = poseChar(z, 'z'); const zf = showFloor(z); m.root.visible = zf === f || (f === 0 && z.lay === 2); }   // v24 trial: a zombie of the other scene is an invisible walking point (no model, no animation) until it enters our scene or our view   // v21 (user 2026-12-15, rule 05 ฉ5): a zombie out of sight is never removed; walls and the fog of war cover/darken it like everything else
-    if (M3.frame % 60 === 0 || M3.all.length > zombies.length + 1) M3.gc(); }
+    const gs = RUN.raid ? RD.guards : []; gs.forEach((e, i) => { const nw = !e._m, m = poseChar(e, 'p'); if (nw) rdTint(m, i); m.root.visible = f === 0 && scnZVis(e); });   // v31: members on guard
+    if (M3.frame % 60 === 0 || M3.all.length > zombies.length + gs.length + 1) M3.gc(); }
 }
 function setAlphaChar(m, al) { if (m._al === al) return; m._al = al; setAlpha(m.inner, al); if (m.prop) setAlpha(m.prop, al); }
 function syncLights() { const p = player, f = showFloor(p), wh = MAP_ID === 'wh', night = !DAY;
   // ambient: night 30,34,50 / day with windows 150,146,138 / power on +70 (05 ง5), scaled for the real-light renderer
   const T = LT, a = DAY ? [150, 146, 138] : [30, 34, 50]; const pw = POWER ? 40 : 0; LI.amb.color.setRGB(mix(1, (a[0] + pw) / 255, T.tint), mix(1, (a[1] + pw) / 255, T.tint), mix(1, (a[2] + pw) / 255, T.tint), THREE.SRGBColorSpace); LI.amb.intensity = (DAY ? T.ambD : T.ambN) + (POWER ? T.ambP : 0);
-  LI.hemi.intensity = DAY ? .8 : .25 + LI.lightning * 3;
+  LI.hemi.intensity = DAY ? (MAP_ID === 'base' ? 1.5 : .8) : (MAP_ID === 'base' ? .6 : .25) + LI.lightning * 3;
   // moon / sun: through the windows only (roof + walls cast shadows)
-  const cx = wh ? 9 : 2, cy = wh ? 6 : 3.5; LI.moon.position.set(cx - 9, cy + 14, 16); LI.moon.target.position.set(cx, cy, 0); LI.moon.color.set(DAY ? 0xfff0d8 : 0xbcd0ff); LI.moon.intensity = (DAY ? LT.moonD : LT.moonN) + LI.lightning * 6;
+  const bs = MAP_ID === 'base', cx = bs ? 11.5 : wh ? 9 : 2, cy = bs ? -3 : wh ? 6 : 3.5; LI.moon.position.set(cx - 9, cy + 14, 16); LI.moon.target.position.set(cx, cy, 0); LI.moon.color.set(DAY ? 0xfff0d8 : 0xbcd0ff); LI.moon.intensity = (DAY ? LT.moonD : LT.moonN) + LI.lightning * 6;
+  LI.yard.color.set(bs ? 0xff9a48 : 0xc8d2ff); LI.yard.angle = bs ? 1.3 : .9; LI.yard.distance = bs ? 11 : 12;
   LI.yard.visible = wh; if (wh) { LI.yard.position.set(9, -3.2, 4.2); LI.yard.target.position.set(9, -1.5, 0); LI.yard.intensity = night ? 6 : 0; }
+  else if (bs) { const on = bsFireOn(), fk = .85 + Math.sin(game.t * 11) * .08 + Math.sin(game.t * 27) * .07; LI.yard.visible = true; LI.yard.position.set(BS_FIRE[0], BS_FIRE[1], 3.6); LI.yard.target.position.set(BS_FIRE[0], BS_FIRE[1] - .01, 0); LI.yard.intensity = on ? 34 * fk : 0;
+    if (LVL.flame) { LVL.flame.visible = on; if (on) LVL.flame.children.forEach((q, i) => { q.scale.set(.85 + .2 * Math.sin(game.t * (9 + i * 4)), .85 + .2 * Math.cos(game.t * (8 + i * 5)), .75 + .35 * Math.abs(Math.sin(game.t * (7 + i * 3)))); q.rotation.z = game.t * (1 + i); }); } }
   else { LI.yard.visible = true; LI.yard.position.set(1.2, -2.4, 3.6); LI.yard.target.position.set(1.2, -1.2, 0); LI.yard.intensity = night ? 5 : 0; }
-  for (const s of LI.lamps) { const i = s.userData.i, fl = wh && i === 4 ? (Math.sin(game.t * 23) > .2 || Math.sin(game.t * 3.1) > .6 ? 1 : .25) : 1; s.intensity = POWER && (s.userData.f === f || !wh && s.userData.f === 0) ? LT.lamp * fl : 0; s.visible = s.intensity > 0; }
+  for (const s of LI.lamps) { const i = s.userData.i, fl = wh && i === 4 ? (Math.sin(game.t * 23) > .2 || Math.sin(game.t * 3.1) > .6 ? 1 : .25) : 1; s.intensity = POWER && (s.userData.f === f || !wh && s.userData.f === 0) ? LT.lamp * fl * (s.userData.k || 1) : 0; s.visible = s.intensity > 0; }
   if (scnOn() && !SCN.peek) for (const s of LI.lamps) if (scnOf(s.position.x, s.position.y) !== SCN.cur) s.intensity = 0;   // v24 trial: lamps of the other scene off (visibility untouched: no shader recompile)
   for (const l of LVL.exitL || []) l.intensity = 1.2;
   // flashlight (T): beam along the facing, tilted down 10 deg (05 ง8), soft edges (05 ง7), stops at walls by its shadow map
@@ -5670,7 +5688,7 @@ function render(dt) { __dt = dt; M3.frame++; const p = player, f = showFloor(p);
   const eye = V3(p.x, p.y, p.z + Math.min(1.5, headZ() - .05)); syncOcc(f); OCC_MAT.uniforms.eye.value.copy(eye); VIS.update(eye);
   RND.setRenderTarget(RT); RND.render(SC, CAM3); RND.setRenderTarget(null); if (OPT.chOut) charMask();
   const U = POST.uniforms, cn = coneOf(); U.invPV.value.copy(CAM3.matrixWorld).multiply(CAM3.projectionMatrixInverse); U.eye.value.copy(eye); U.pl.value.set(p.x, p.y, p.z); U.face.value = p.face; U.cone.value.set(cn.r2, cn.n2, cn.ha, 0);
-  const lampsOn = POWER && MAP_ID === 'wh' && f === 0 ? LAMPS_WH : []; U.nl.value = lampsOn.length; lampsOn.forEach(([x, y], i) => U.lamps.value[i].set(x, y, 0)); U.dayK.value = DAY ? .6 : 0; U.torchR.value = p.torchT > 0 ? 4.8 : 0; U.fogOn.value = window.__FOG === 0 ? 0 : 1; U.showAll.value = lightning.t > 0 ? .6 : 0;
+  const lampsOn = POWER && f === 0 ? mapLamps() : MAP_ID === 'base' ? bsGlow() : []; U.nl.value = lampsOn.length; lampsOn.forEach(([x, y, r], i) => U.lamps.value[i].set(x, y, r)); U.dayK.value = DAY ? (MAP_ID === 'base' ? .85 : .6) : 0; U.torchR.value = p.torchT > 0 ? 4.8 : 0; U.fogOn.value = window.__FOG === 0 ? 0 : 1; U.showAll.value = lightning.t > 0 ? .6 : 0;
   scnMask(U); U.nf.value.set(CAM3.near, CAM3.far); RND.render(POSTS, POSTC);
   g = G0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); hud(f); if (typeof drawChkMarks === 'function') drawChkMarks(); }
 window.__R3 = { SC, CAM3, RND, LV: LVL, LI, VIS, OCC_MAT, buildLevel, get M3() { return M3; }, THREE };
@@ -5794,7 +5812,7 @@ function chkAt(x, y, opt = {}) { const p = player, f = showFloor(p); p.x = x; p.
   st.hidden = st.cover >= .5 ? 2 : st.cover >= .3 ? 1 : 0; return st; }
 function isCharMesh(o) { while (o) { if (M3.all.some(m => m.root === o)) return true; o = o.parent; } return false; }
 // walkable sample points on the floor the player stands on (every 1.5 m, not inside any solid box or prop)
-function chkPoints(stepM = 1.5) { const f = showFloor(player), X1 = MAP_ID === 'wh' ? WH.w : 4, Y1 = MAP_ID === 'wh' ? WH.d : 7, pts = [];
+function chkPoints(stepM = 1.5) { const f = showFloor(player), X1 = scnRect().x1, Y1 = scnRect().y1, pts = [];
   for (let y = .75; y < Y1; y += stepM) for (let x = .75; x < X1; x += stepM) { const inside = L[f].some(b => b.solid && b.z0 < f * FLR + 1 && x > b.x0 - .3 && x < b.x1 + .3 && y > b.y0 - .3 && y < b.y1 + .3) || (PROPS[f] || []).some(b => x > b.x0 - .3 && x < b.x1 + .3 && y > b.y0 - .3 && y < b.y1 + .3); const onStair = x > STAIR.x0 - .3 && x < STAIR.x1 + .3 && y > STAIR.y0 && y < STAIR.y1;   // the stair run is not a place to stand at floor height (02: under/beside stairs not walkable)
     if (!inside && !onStair) pts.push([x, y]); } return pts; }
 window.__CHECK = function (opt = {}) { const t0 = performance.now(), p = player, keep = { x: p.x, y: p.y, z: p.z, lay: p.lay, face: p.face, cam: OPT.cam }, issues = [], samples = [];
@@ -6234,7 +6252,7 @@ function alHud() { const p = player; if (!p || p.dead || !AL.pt) return; const a
 var SCN = { block: new Set(), cur: 'in', room: null, sides: {}, peek: 0, ver: -1, managed: new Set(), lights: 0 };
 function scnOn() { return OPT.scn !== 0; }
 function scnAttr() { return +OPT.attr || 20; }
-function scnRect() { return MAP_ID === 'wh' ? { x0: 0, x1: WH.w, y0: 0, y1: WH.d } : { x0: 0, x1: 4, y0: 0, y1: 7 }; }
+function scnRect() { return MAP_ID === 'base' ? { x0: BS.hx0, x1: BS.hx1, y0: BS.hy0, y1: BS.hy1 } : MAP_ID === 'wh' ? { x0: 0, x1: WH.w, y0: 0, y1: WH.d } : { x0: 0, x1: 4, y0: 0, y1: 7 }; }
 function scnOf(x, y) { const r = scnRect(); return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1 ? 'in' : 'out'; }
 function scnOfE(e) { return e.lay === 2 ? 'in' : scnOf(e.x, e.y); }   // on the stairs = inside the shophouse
 // a mesh's scene from its world box: fully inside = 'in', touching the outer wall band = 'both' (walls, ground plane), else 'out'
@@ -6243,7 +6261,7 @@ function scnOfBox(x0, y0, x1, y1) { const r = scnRect(), T = .45;
   if (x1 > r.x0 - T && x0 < r.x1 + T && y1 > r.y0 - T && y0 < r.y1 + T) return 'both';
   return 'out'; }
 // rooms (first match wins): one per real room of the plan
-function scnRooms() { return MAP_ID === 'wh' ? [{ n: 'office', x0: 13.5, x1: WH.w, y0: 8.5, y1: WH.d }, { n: 'wc', x0: 11.3, x1: 13.3, y0: 9.5, y1: WH.d }, { n: 'hall', x0: 0, x1: WH.w, y0: 0, y1: WH.d }]
+function scnRooms() { return MAP_ID === 'base' ? bsRooms() : MAP_ID === 'wh' ? [{ n: 'office', x0: 13.5, x1: WH.w, y0: 8.5, y1: WH.d }, { n: 'wc', x0: 11.3, x1: 13.3, y0: 9.5, y1: WH.d }, { n: 'hall', x0: 0, x1: WH.w, y0: 0, y1: WH.d }]
   : [{ n: 'shop', x0: 0, x1: 4, y0: 0, y1: 7 }]; }
 function scnRoomOf(p) { if (p.lay === 2) return null; for (const r of scnRooms()) if (p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1) return r; return null; }
 // sides whose outside face looks at the camera (outward normal against the view direction)
@@ -6271,7 +6289,7 @@ function scnBlockers() { SCN.block.clear(); SCN.pts = []; const r = SCN.room, p 
 function scnOpenings() { const o = [], f = showFloor(player);
   for (const w of WINS) if (w.f === f) o.push(w);
   for (const d of DOORS) if (d.f === f && (d.open || d.broken)) o.push(d.c0 || d);
-  if (f === 0) { if (MAP_ID === 'wh') o.push({ x0: 7, x1: 11, y0: -.35, y1: 0 }); else o.push({ x0: 2.0, x1: 2.9, y0: -.05, y1: .08 }); }
+  if (f === 0) { if (MAP_ID === 'wh') o.push({ x0: 7, x1: 11, y0: -.35, y1: 0 }); else if (MAP_ID === 'shop') o.push({ x0: 2.0, x1: 2.9, y0: -.05, y1: .08 }); }
   return o; }
 function scnPeek() { const p = player, f = showFloor(p);
   for (const o of scnOpenings()) { const cx = (o.x0 + o.x1) / 2, cy = (o.y0 + o.y1) / 2, d = Math.hypot(cx - p.x, cy - p.y); if (d > 12) continue;
@@ -6407,6 +6425,7 @@ body.touch #ver{display:none}`; document.head.appendChild(css);
     if (p.act && p.act.name === 'search') return ['กด!', 'KeyE', 1]; if (p.grab) return ['ดิ้น!', 'KeyF', 1];
     if (pickups.some(it => !it.got && Math.hypot(it.x - p.x, it.y - p.y) < .8)) return ['เก็บ', 'KeyE', 1];
     if (MAP_ID === 'wh' && Math.hypot(SWITCH_WH.x - p.x, SWITCH_WH.y - p.y) < 1.0) return ['สับไฟ', 'KeyE', 1];
+    if (RUN.raid) { if (RD.done && campAtExit()) return ['เข้าบ้าน', 'KeyE', 1]; if (rdSegNear()) return ['ซ่อมรั้ว', 'KeyE', 1]; }
     const w = WINS.find(w => w.broken && Math.hypot((w.x0 + w.x1) / 2 - p.x, (w.y0 + w.y1) / 2 - p.y) < 1.1); if (w && !w.cleared) return ['เคลียร์<small>กดค้าง</small>', 'KeyE', 1];
     const d = doorNear(1.0); if (d) return [d.locked ? 'ล็อก' : d.open ? 'ปิด' : 'เปิด', 'KeyE', 1];
     if (skLockP() && skB('lockpick')) return ['ไข', 'KeyE', 1];
@@ -6536,7 +6555,7 @@ function runSearch(all) { if (!RUN.on) return; if (RUN.site) return campSearch(a
   const off = all.find(pr => inOffice(pr) && pr.pid === 'counter') || all.find(inOffice); if (off) off.rl.unshift({ id: 'med', n: 1 });
   RUN.st.boxes = all.length; }
 // ---------- start / reset ----------
-function runStart() { RUN.on = 1; RUN.site = null; campRestoreRI(); MAP_ID = 'wh'; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = false; POWER = false; syncLightUI();
+function runStart() { RUN.on = 1; RUN.site = null; RUN.raid = 0; campRestoreRI(); MAP_ID = 'wh'; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = false; POWER = false; syncLightUI();
   reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('qNew', .7); }
 function runReset() { if (!RUN.on) return; if (RUN.site) return campExpReset(); const p = player;
   Object.assign(RUN, { t: 0, end: null, q: {}, has: { pistol: 1, bat: 1 }, inv: { food: 1 }, st: { kills0: 0, searched: 0, found: 0, shots: 0, boxes: RUN.st.boxes || 0 }, spT: 45, wave: 0, prevAm: {} });
@@ -6552,7 +6571,8 @@ function runReset() { if (!RUN.on) return; if (RUN.site) return campExpReset(); 
    { x: -2.5, y: 8.0, face: 0, type: 'walker', outside: 1 }].forEach(addZ);
   CAM.x = p.x; CAM.y = p.y; say('ภารกิจ: หายาปฏิชีวนะในโกดังนี้ แล้วออกทางประตูรั้วทิศใต้', 4); }
 // ---------- E: office door with the key, the yard gate ----------
-function runUse() { if (!RUN.on) return false; const p = player;
+function runUse() { if (!RUN.on) return false; if (RUN.raid) return rdUse(); const p = player;   // v31
+ 
   const d = DOORS.find(d => d.runKey && d.locked); if (d && Math.hypot((d.c0.x0 + d.c0.x1) / 2 - p.x, (d.c0.y0 + d.c0.y1) / 2 - p.y) < 1.0) {
     if (!RUN.q.key && skB('lockpick') >= 2) skPick({ door: d }); else if (RUN.q.key) { d.locked = 0; sfx('keys'); say('ไขกุญแจห้องผู้จัดการแล้ว (E เปิด)', 2); } else { sfx('doorLocked'); say('ประตูห้องผู้จัดการล็อก: ต้องหากุญแจก่อน (ค้นชั้นวาง/ลัง)', 2.4); } return true; }
   if (RUN.site) { if (campAtExit()) { campLeave(); return true; } if (skUse()) return true; }
@@ -6581,7 +6601,7 @@ function runMedWave() { say('ได้ยาแล้ว! มีเสียง�
 function runTick(dt) { if (!RUN.on || !player) return; const p = player;
   for (const k of ['pistol', 'shotgun']) { const a = WEAP[k].ammo; if (a < RUN.prevAm[k]) RUN.st.shots += RUN.prevAm[k] - a; RUN.prevAm[k] = a; }
   if (RUN.end) { RUN.end.t += dt; if (RUN.end.t > 3.4 && !RUN.end.shown) runShowEnd(); return; }
-  RUN.t += dt; if (RUN.site) { skTick(dt); return campTick(dt); }
+  RUN.t += dt; if (RUN.site) { skTick(dt); return RUN.raid ? rdTick(dt) : campTick(dt); }
   RUN.spT -= dt; if (RUN.spT <= 0 && !p.dead) { RUN.spT = clamp(60 - RUN.t / 10, 22, 60) * rnd(.8, 1.2);   // more and more often as the night goes on
     const alive = zombies.filter(z => z.state !== 'dead').length; if (alive < Math.min(14, 9 + RUN.t / 120)) spawnOutside(Math.random() < .15 ? 'fast' : 'walker', Math.random() < .35); } }
 function runWin() { const p = player; p.dead = 1; p.won = 1; p.grab = null; p.act = null; sfx('qDone'); RUN.end = { kind: 'win', t: 0, inf: !!p.inf }; }
@@ -6616,6 +6636,7 @@ function runHud() { if (!RUN.on) return; const p = player, e = RUN.end, T = perf
   const tg = runTarget(); if (tg && !e && !p.dead) { const dx = tg[0] - p.x, dy = tg[1] - p.y, dd = Math.hypot(dx, dy); if (dd > 3.5) { const a = Math.atan2(dy, dx), ux = Math.cos(a), uy = Math.sin(a), r = 1.05;
       const tip = P(p.x + ux * (r + .35), p.y + uy * (r + .35), p.z + .03), l = P(p.x + ux * r - uy * .22, p.y + uy * r + ux * .22, p.z + .03), rr = P(p.x + ux * r + uy * .22, p.y + uy * r - ux * .22, p.z + .03);
       g.save(); g.globalAlpha = .55 + .25 * Math.sin(T * 4); g.strokeStyle = RUN.q.med ? '#7dff9a' : '#f0d27a'; g.lineWidth = 3; g.beginPath(); g.moveTo(l[0], l[1]); g.lineTo(tip[0], tip[1]); g.lineTo(rr[0], rr[1]); g.stroke(); g.restore(); } }
+  if (RUN.raid) rdHud();
   // objective + time, top centre (below the touch buttons when they are on)
   const obj = RUN.site ? campObjective() : RUN.q.med ? 'ออกทางประตูรั้วทิศใต้ (แสงเขียว) กด E' : RUN.q.key ? 'ไขห้องผู้จัดการ (มุมขวาบนของโกดัง) แล้วหายา' : 'หากุญแจห้องผู้จัดการ: ค้นชั้นวาง ลัง ตู้ (E)';
   const y = TC.on ? 78 : 14; g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = 'rgba(0,0,0,.55)'; g.font = '600 17px system-ui,"Noto Sans Thai",sans-serif';
@@ -6769,7 +6790,7 @@ function campAdvance(hours, sleeping) {   // time passes only outside (01 ค10)
   const c = CST; c.hour += hours; while (c.hour >= 24) { c.hour -= 24; c.day++; }
   c.hunger = clamp(c.hunger - hours * (sleeping ? 1.3 : 3), 0, 100); c.thirst = clamp(c.thirst - hours * (sleeping ? 1.8 : 5), 0, 100);
   if (c.hunger <= 0 || c.thirst <= 0) c.hp -= hours * 4;
-  if (c.inf) c.infT += hours * 3600 / CAMP_TS; }
+  if (c.inf) c.infT += hours * 3600 / CAMP_TS; rdClock(); }
 // ======================================================================
 // UI layer (DOM). Notebook windows: two equal pages, bookmark tabs (left = sub-categories, right = navigation), fits the screen (08 ก)
 // ======================================================================
@@ -6822,7 +6843,8 @@ function campAdvance(hours, sleeping) {   // time passes only outside (01 ค10)
   document.body.appendChild(ov); })();
 const cpV = () => $('cpV');
 let CP_VIEW = 'title', CP_TAB = 'home';
-function campShow(v) { CP_VIEW = v; BAG_W = 6; BAG_H = 4; /* same backpack at the base as inside a site */ $('cp').classList.remove('hide'); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = false; wantLock = false; unlockAll(); campRender(); }
+function campShow(v) { if (v === 'map' && rdGate()) return;   // v31: no leaving while the herd stands at the fence
+  CP_VIEW = v; BAG_W = 6; BAG_H = 4; /* same backpack at the base as inside a site */ $('cp').classList.remove('hide'); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = false; wantLock = false; unlockAll(); campRender(); }
 function campHide() { $('cp').classList.add('hide'); }
 function campToast(t, s = 2.6) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('cp').appendChild(d); setTimeout(() => d.remove(), s * 1000); }
 const esc2 = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -6835,11 +6857,11 @@ function campTitle() { const L = campList().slice().reverse();
     <button data-id="${c.id}" class="${c.dead ? 'g' : ''}">${c.dead ? 'ดูสรุป' : 'เล่นต่อ'}</button></div>`).join('') || '<div style="color:#8a857a">ยังไม่มีตัวละคร</div>'}</div>
   <p><input id="cpName" maxlength="16" placeholder="ชื่อตัวละครใหม่" style="font:inherit;padding:10px 12px;border-radius:7px;border:1px solid #555;background:#1b1d1f;color:#e6e0d2;min-height:44px;width:220px">
   <button id="cpNew">เริ่มตัวละครใหม่</button></p><p><button class="g" id="cpBack">กลับหน้าเดโม (โหมดทดสอบ)</button></p>
-  <p style="color:#8a857a;font-size:13px">ระบบเกมเต็ม v30 (ทดลอง): คุย + ความสัมพันธ์ + แลกของ · สกิล + หนังสือสกิล · สร้างฐาน + คราฟต์ · แผนที่โลก · ฉากเดินทาง + อีเวนต์ · สถานที่ 7 จุด · ผู้รอดชีวิต · กิน/ดื่ม/นอน · ตายแล้วเริ่มตัวใหม่</p></div>`;
+  <p style="color:#8a857a;font-size:13px">ระบบเกมเต็ม v31 (ทดลอง): คุย + ความสัมพันธ์ + แลกของ · สกิล + หนังสือสกิล · สร้างฐาน + คราฟต์ · แผนที่โลก · ฉากเดินทาง + อีเวนต์ · สถานที่ 7 จุด · ผู้รอดชีวิต · กิน/ดื่ม/นอน · ตายแล้วเริ่มตัวใหม่</p></div>`;
   cpV().querySelectorAll('.chr button').forEach(b => b.onclick = () => { if (!campLoad(b.dataset.id)) return; if (CST.dead) return campShow('dead'); campResume(); });
   $('cpNew').onclick = () => { campNew($('cpName').value.trim()); CP_TAB = 'home'; campShow('base'); campReport('เริ่มต้น', ['ฐานนี้คือบ้านพักริมทุ่ง มีเพื่อนสองคนรออยู่', 'คลังมีอาหารและน้ำเหลืออีกไม่กี่วัน: ออกไปหาของบนแผนที่', 'แท็บ "ฐาน": ซ่อมครัวหรือวิทยุที่เสียได้เลยด้วยชิ้นส่วนที่มี แล้วหาของมาสร้างห้องเพิ่ม', 'แท็บ "ผู้รอดชีวิต": กด "คุย" เพื่อให้เพื่อนมีความสุขและสนิทกันขึ้น คุยไม่เสียเวลา', 'เวลาเดินเฉพาะตอนอยู่ข้างนอก นอนที่ฐาน = ข้ามไปเช้าวันใหม่']); };
   $('cpBack').onclick = () => { campHide(); $('card').classList.remove('hide'); }; }
-function campResume() { const c = CST; if (c.at === 'base') { CP_TAB = 'home'; campShow('base'); } else { campShow('map'); campToast('กลับมาเล่นต่อ: คุณอยู่ที่ ' + (siteById(c.at) || {}).n); } }
+function campResume() { const c = CST; if (c.at === 'base') { CP_TAB = 'home'; campShow('base'); rdGate(); } else { campShow('map'); campToast('กลับมาเล่นต่อ: คุณอยู่ที่ ' + (siteById(c.at) || {}).n); } }
 // ---------- base notebook ----------
 const baseFoodDays = () => { const c = CST, need = Math.max(1, c.members.length); let f = 0, w = 0; for (const [id, n] of Object.entries(c.store)) { if (isWater(id)) w += n * (id === 'food_water_gallon' ? 2.5 : 1); else if (itm(id).cat === 'food') f += n; } return [f / need, w / need]; };
 function campBase() { const c = CST; if (CP_TAB === 'talk') return tkWin(); if (CP_TAB === 'trade') return tkTradeWin(); const tabsL = [['home', 'ภาพรวม', '#6a5a2a'], ['base', 'ฐาน', '#8a4f2a'], ['craft', 'คราฟต์', '#2f6a68'], ['store', 'คลัง', '#3d5f86'], ['ppl', 'ผู้รอดชีวิต', '#4b6e4c'], ['skill', 'สกิล', '#9a6a1e'], ['log', 'บันทึก', '#7a4a66']];
@@ -6852,9 +6874,9 @@ const bar = (v, col) => `<div class="bar"><i style="width:${clamp(v, 0, 100)}%;b
 function campBaseHome() { const c = CST, [fd, wd] = baseFoodDays(), urg = [];
   if (c.hp < 35) urg.push('บาดเจ็บหนัก: พักผ่อน/กินยา'); if (c.hunger < 25) urg.push('หิวมาก: กินอาหาร'); if (c.thirst < 25) urg.push('กระหายน้ำมาก: ดื่มน้ำ');
   if (c.inf) urg.push('รอยกัดเริ่มร้อน... ' + (c.infT / CAMP_INF_S > .5 ? 'ไข้ขึ้นสูง' : 'ไม่สบาย')); if (fd < 1 || wd < 1) urg.push('คลังจะหมดพรุ่งนี้: คนในฐานจะหิว');
-  if (c.base.raid && bbLv('radio') >= 1) urg.push(`วิทยุเตือน: ฝูงซอมบี้มาคืนนี้ (~${Math.round(c.base.raid)} · ป้องกันของเรา ${bbNum(bbDefence())})`); if (c.req) urg.push(`${c.req.by}ขอให้หา${c.req.th}มาเข้าคลัง`);
+  if (c.base.raid && bbLv('radio') >= 1) urg.push(`วิทยุเตือน: ฝูงซอมบี้กำลังมาที่ฐาน (~${Math.round(c.base.raid)} · ป้องกันของเรา ${bbNum(bbDefence())})`); if (c.req) urg.push(`${c.req.by}ขอให้หา${c.req.th}มาเข้าคลัง`);
   if ((c.wounds || []).some(w => !w.band)) urg.push('มีแผลยังไม่พัน (ผ้าพันแผลในกระเป๋า)');
-  $('cpL').innerHTML = `<h2>ตอนนี้ · วันที่ ${c.day} เวลา ${hhmm(c.hour)}</h2>${urg.map(u => `<div class="urg">${u}</div>`).join('')}
+  $('cpL').innerHTML = `<h2>ตอนนี้ · วันที่ ${c.day} เวลา ${hhmm(c.hour)}</h2>${urg.map(u => `<div class="urg">${u}</div>`).join('')}${rdUrgBtn()}
     <div class="tiles"><div class="tile"><span>พลังชีวิต</span><b>${Math.round(c.hp)}</b>${bar(c.hp, '#b04a3a')}</div><div class="tile"><span>ความอิ่ม</span><b>${Math.round(c.hunger)}%</b>${bar(c.hunger, '#c9862a')}</div>
     <div class="tile"><span>น้ำ</span><b>${Math.round(c.thirst)}%</b>${bar(c.thirst, '#3a7ab0')}</div><div class="tile"><span>ผู้รอดชีวิต</span><b>${c.members.length + 1}</b><span>คน (รวมคุณ)</span></div>
     <div class="tile"><span>อาหารในคลัง</span><b>${fd.toFixed(1)}</b><span>วัน</span></div><div class="tile"><span>น้ำในคลัง</span><b>${wd.toFixed(1)}</b><span>วัน</span></div>
@@ -6871,6 +6893,7 @@ function campBaseHome() { const c = CST, [fd, wd] = baseFoodDays(), urg = [];
     <div class="act" id="aCraft"><span class="ic">🧰</span>คราฟต์<small>ซ่อมและทำของจากชิ้นส่วน</small></div>
     <div class="act" id="aStore"><span class="ic">🎒</span>จัดกระเป๋า<small>คลัง ↔ กระเป๋า · อาวุธ</small></div>
     <div class="act" id="aPpl"><span class="ic">👥</span>ผู้รอดชีวิต<small>${tkBangs() ? `<b style="color:#a32a1c">${tkBangs()} คนอยากคุยกับคุณ</b>` : 'คุย · แลกของ · มอบงาน'}</small></div></div>`;
+  if ($('rdGoB')) $('rdGoB').onclick = () => rdOpen();
   $('aMap').onclick = () => campShow('map'); $('aBase').onclick = () => { CP_TAB = 'base'; campBase(); }; $('aCraft').onclick = () => { CP_TAB = 'craft'; campBase(); }; $('aSleep').onclick = campSleep; $('aStore').onclick = () => { CP_TAB = 'store'; campBase(); }; $('aPpl').onclick = () => { CP_TAB = 'ppl'; campBase(); };
   $('aEat').onclick = () => hasFood && campConsume(false); $('aDrink').onclick = () => hasW && campConsume(true); }
 function campConsume(water) { const c = CST, src = [c.bag, c.store]; let pick = null, from = null;
@@ -6923,7 +6946,8 @@ function campBaseLog() { const c = CST, s = c.stats;
     <p style="font-size:13px;color:#5a4a30">ไม่มีเซฟ/โหลดเอง: เกมเซฟให้อัตโนมัติ ตายแล้วตัวละครนี้จบ</p>`; }
 // ---------- sleep: next morning, members eat from storage, jobs, raids (14 ก10 draft) ----------
 function takeFrom(store, test) { for (const id of Object.keys(store)) if (store[id] > 0 && test(id)) { store[id]--; if (!(store[id] > 0)) delete store[id]; return id; } return null; }
-function campSleep() { const c = CST, lines = [], h0 = c.hour, hrs = h0 < 7 ? 7 - h0 : 31 - h0; campAdvance(hrs, true);
+function campSleep() { if (rdGate()) return; if (CST.base.raid) return rdNight();   // v31: the herd comes tonight, you are woken to fight
+  const c = CST, lines = [], h0 = c.hour, hrs = h0 < 7 ? 7 - h0 : 31 - h0; campAdvance(hrs, true);
   c.hour = 7; const hk = bbHealK(); if (c.hunger > 20 && c.thirst > 20) c.hp = Math.min(100, c.hp + Math.max(0, 20 + Math.max(0, bbLv('bed') - 1) * 10 + tkRest()) * hk); else lines.push('คุณนอนทั้งที่หิวและกระหาย ร่างกายทรุดลง');
   tkBandage(lines); c.wounds = (c.wounds || []).filter(w => !w.band || Math.random() < .3); if ((c.wounds || []).some(w => !w.band)) { c.hp -= 10; lines.push('แผลที่ไม่ได้พันยังมีเลือดซึม (-10)'); }
   // members eat from storage (01 ค9: NPCs eat from the base stock)
@@ -6992,7 +7016,7 @@ function campArriveBase() { const c = CST, moved = []; for (const [id, n] of Obj
   const lines = []; if (moved.length) lines.push('ขนของเข้าคลัง: ' + moved.join(', '));
   if (c.req && Object.keys(c.store).some(id => itm(id).cat === c.req.cat)) { const m = c.members.find(m => m.name === c.req.by); if (m) { m.morale = Math.min(100, m.morale + 20); lines.push(`${m.name} ดีใจที่คุณหา${c.req.th}มาได้ (ขวัญ +20 · ความสนิท +10)`); lines.push(...tkAdd(m, 10)); } c.karma = (c.karma || 0) + 1; c.req = null; }
   for (const id of Object.keys(c.store)) if (itm(id).cat === 'fuel' && /gas_can|diesel_can/.test(id) && c.car.at === 'base' && c.car.fuel < (bbSlotOf('gen') ? .5 : .95)) { c.car.fuel = Math.min(1, c.car.fuel + .4 * c.store[id]); lines.push('เติมน้ำมันรถจาก' + itm(id).th + ' x' + c.store[id]); delete c.store[id]; }
-  campSave(); CP_TAB = 'home'; campShow('base'); campReport('กลับถึงฐาน', lines.length ? lines : ['กลับมาถึงอย่างปลอดภัย']); }
+  rdHome(lines); campSave(); CP_TAB = 'home'; campShow('base'); campReport('กลับถึงฐาน', lines.length ? lines : ['กลับมาถึงอย่างปลอดภัย']); rdGate(); }
 // ---------- entering a site = the 3D game with run.js in site mode ----------
 let RI_ORIG = null, WEAP_ORIG = null;
 function campRestoreRI() { BAG_W = 6; BAG_H = 3; WEAP.bat.dur = 1; if (!RI_ORIG) return; for (const k of Object.keys(RI)) delete RI[k]; Object.assign(RI, RI_ORIG); BAG_W = 6; BAG_H = 3;
@@ -7004,7 +7028,7 @@ function campBagLeft() { const c = CST, p = player, row = (sl, key, th) => { con
     <h3>ร่างกาย</h3><div class="eq"><div>พลังชีวิต ${Math.round(p.hp)} · อิ่ม ${Math.round(c.hunger)}% · น้ำ ${Math.round(c.thirst)}%${p.inf ? ' · ไม่สบาย...' : ''}</div></div>
     <h3>สกิลหลัก</h3><div class="eq"><div>${SK_LINES.map(k => `${SK_CORE[k].n} ${skTxt(c.me.core[k])}`).join('<br>')}${c.me.pk.length ? '<br>★ ' + c.me.pk.map(i => SK_PERK[i].n).join(' · ') : ''}</div></div>
     <h3>ไอเทมเควส (ไม่กินที่กระเป๋า)</h3>${RUN.q.key ? `<div class="eq">${icoImg('quest_key_room')}<div>กุญแจห้องผู้จัดการ</div></div>` : '<p style="font-size:13px">ยังไม่มี</p>'}`; }
-function campEnterSite(s) { const c = CST; if (!RI_ORIG) { RI_ORIG = Object.assign({}, RI); WEAP_ORIG = {}; for (const k in WEAP) WEAP_ORIG[k] = { name: WEAP[k].name, mag: WEAP[k].mag }; } c.at = s.id; const v = c.sites[s.id] = c.sites[s.id] || { n: 0 }; v.n++; c.stats.sites++;
+function campEnterSite(s) { const c = CST; RUN.raid = 0; if (!RI_ORIG) { RI_ORIG = Object.assign({}, RI); WEAP_ORIG = {}; for (const k in WEAP) WEAP_ORIG[k] = { name: WEAP[k].name, mag: WEAP[k].mag }; } c.at = s.id; const v = c.sites[s.id] = c.sites[s.id] || { n: 0 }; v.n++; c.stats.sites++;
   RUN.on = 1; RUN.site = s; MAP_ID = s.map; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = isDay(c.hour); POWER = c.day < c.blackout && s.map === 'wh'; syncLightUI();
   campBuildRI(); c.inSite = 1; campSave(); campHide();
   reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('qNew', .6); }
@@ -7041,6 +7065,7 @@ function campExpReset() { const p = player, s = RUN.site, c = CST, wh = s.map ==
   for (const [id, n] of Object.entries(c.bag)) { if (!RI[id]) campDynRI(id); rSet(id, n); }
   for (const k of ['pistol', 'shotgun', 'rifle_ak']) RUN.prevAm[k] = WEAP[k].ammo;
   pickups = []; zombies = [];
+  if (RUN.raid) return rdReset();   // v31: the fight at home
   const d = s.danger + (isDay(c.hour) ? 0 : 1), vis = (c.sites[s.id] || {}).n || 1;
   const L2 = wh ? [{ x: 16.2, y: 10.4, face: Math.PI, type: 'walker' }, { x: 3.6, y: 10.6, face: 0, type: 'lying', state: 'lie' }, { x: 9.6, y: 5.9, face: 2.4, type: 'walker' }, { x: 6.5, y: 14.2, face: -Math.PI / 2, type: 'crawler', outside: 1 },
       { x: 20.4, y: 6.5, face: Math.PI, type: 'walker', outside: 1 }, { x: -2.5, y: 8.0, face: 0, type: 'walker', outside: 1 }, { x: 4.5, y: 2.5, face: 1, type: 'walker' }, { x: 15, y: 5, face: 3, type: d >= 3 ? 'fast' : 'walker' }]
@@ -7064,24 +7089,24 @@ function campTakeWeapon(id) { const c = CST, sl = slotOf(id); if (sl && !c.eq[sl
     sfx('pickup'); return itm(id).th + ' (ติดตัวแล้ว)'; }
   campDynRI(id); const n = runAdd(id, 1); return n ? itm(id).th + ' (ใส่กระเป๋า)' : itm(id).th + ' (กระเป๋าเต็ม ทิ้งไว้)'; }
 // exits (03 ก6): wh = the S yard fence gate (you came in there), shop = the E end of the sidewalk (the street goes on)
-const campExitZ = () => RUN.site.map === 'wh' ? { a: [RUN_GATE.x0, RUN_GATE.y], b: [RUN_GATE.x1, RUN_GATE.y], n: [0, 1] } : { a: [6.85, -2.5], b: [6.85, -.4], n: [-1, 0] };
-function campAtExit() { const p = player, e = campExitZ(); if (RUN.site.map === 'wh') return p.y < RUN_GATE.y + 1.6 && p.y > RUN_GATE.y - .2 && p.x > RUN_GATE.x0 - .3 && p.x < RUN_GATE.x1 + .3; return p.x > 6.0 && p.y < -.3 && p.y > -2.6 && showFloor(p) === 0; }
-function campTarget() { const c = CST; if (c.hunger < 15 || c.thirst < 15 || player.hp < 30) { const e = campExitZ(); return [(e.a[0] + e.b[0]) / 2 + e.n[0] * .6, (e.a[1] + e.b[1]) / 2 + e.n[1] * .6]; } if (RUN.q.key && !RUN.keyUsed) return [RUN_OFFICE.x, RUN_OFFICE.y]; return null; }
-function campGlow(T) { const e = campExitZ(), k = .55 + .45 * Math.sin(T * 5), [ax, ay] = e.a, [bx, by] = e.b, [nx, ny] = e.n;
+const campExitZ = () => RUN.raid ? { a: [13.3, -.22], b: [14.2, -.22], n: [0, -1] } : RUN.site.map === 'wh' ? { a: [RUN_GATE.x0, RUN_GATE.y], b: [RUN_GATE.x1, RUN_GATE.y], n: [0, 1] } : { a: [6.85, -2.5], b: [6.85, -.4], n: [-1, 0] };
+function campAtExit() { const p = player, e = campExitZ(); if (RUN.raid) return !p.onTop && Math.hypot(p.x - 13.75, p.y + .3) < 1.5; if (RUN.site.map === 'wh') return p.y < RUN_GATE.y + 1.6 && p.y > RUN_GATE.y - .2 && p.x > RUN_GATE.x0 - .3 && p.x < RUN_GATE.x1 + .3; return p.x > 6.0 && p.y < -.3 && p.y > -2.6 && showFloor(p) === 0; }
+function campTarget() { const c = CST; if (RUN.raid) return rdTarget(); if (c.hunger < 15 || c.thirst < 15 || player.hp < 30) { const e = campExitZ(); return [(e.a[0] + e.b[0]) / 2 + e.n[0] * .6, (e.a[1] + e.b[1]) / 2 + e.n[1] * .6]; } if (RUN.q.key && !RUN.keyUsed) return [RUN_OFFICE.x, RUN_OFFICE.y]; return null; }
+function campGlow(T) { if (RUN.raid && !RD.done) return; const e = campExitZ(), k = .55 + .45 * Math.sin(T * 5), [ax, ay] = e.a, [bx, by] = e.b, [nx, ny] = e.n;
   g.save(); g.globalAlpha = .18 + .14 * k; g.fillStyle = '#5ee87a'; const q = [P(ax, ay, .02), P(bx, by, .02), P(bx + nx * .9, by + ny * .9, .02), P(ax + nx * .9, ay + ny * .9, .02)];
   g.beginPath(); q.forEach((s, i) => i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1])); g.closePath(); g.fill();
   g.globalAlpha = .5 + .5 * k; g.strokeStyle = '#7dff9a'; g.lineWidth = 2; const A = P(ax, ay, 0), B2 = P(ax, ay, 1.8), C2 = P(bx, by, 1.8), D2 = P(bx, by, 0);
   g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B2[0], B2[1]); g.lineTo(C2[0], C2[1]); g.lineTo(D2[0], D2[1]); g.stroke();
   for (let i = 0; i < 9; i++) { const ph = (T * .5 + i * .37) % 1, f = (i * .618) % 1, s = P(ax + (bx - ax) * f + nx * .3, ay + (by - ay) * f + ny * .3, ph * 1.8); g.globalAlpha = (1 - ph) * .9; g.fillStyle = '#b8ffc4'; g.fillRect(s[0] - 1.5, s[1] - 1.5, 3, 3); }
   g.restore(); }
-function campObjective() { const c = CST; if (c.hunger < 15) return 'หิวมาก: กินอะไรสักอย่าง (I กระเป๋า) หรือกลับฐาน'; if (c.thirst < 15) return 'กระหายน้ำมาก: ดื่มน้ำ (I กระเป๋า) หรือกลับฐาน';
+function campObjective() { const c = CST; if (RUN.raid) return rdObjective(); if (c.hunger < 15) return 'หิวมาก: กินอะไรสักอย่าง (I กระเป๋า) หรือกลับฐาน'; if (c.thirst < 15) return 'กระหายน้ำมาก: ดื่มน้ำ (I กระเป๋า) หรือกลับฐาน';
   if (player.hp < 30) return 'บาดเจ็บหนัก: ถอยออกทางแสงเขียว (E)'; return 'ค้นของ (E) · พร้อมแล้วออกทางแสงเขียว (E)'; }
-function campHudLine() { const c = CST; return `วันที่ ${c.day} ${hhmm(c.hour)} · อิ่ม ${Math.round(c.hunger)}% · น้ำ ${Math.round(c.thirst)}% · ค้นแล้ว ${RUN.st.searched}/${RUN.st.boxes} · I กระเป๋า`; }
+function campHudLine() { const c = CST; if (RUN.raid) return rdHudLine(); return (c.base.raid && bbLv('radio') ? `ฝูงกำลังไปที่ฐาน: กลับภายใน ${Math.ceil(rdLeft())} ชม. · ` : '') + `วันที่ ${c.day} ${hhmm(c.hour)} · อิ่ม ${Math.round(c.hunger)}% · น้ำ ${Math.round(c.thirst)}% · ค้นแล้ว ${RUN.st.searched}/${RUN.st.boxes} · I กระเป๋า`; }
 function campTick(dt) { const c = CST, p = player; if (!c || p.dead) return; const h = dt * CAMP_TS / 3600; const wasDay = isDay(c.hour);
   c.hour += h; if (c.hour >= 24) { c.hour -= 24; c.day++; } c.hunger = clamp(c.hunger - h * 3, 0, 100); c.thirst = clamp(c.thirst - h * 5, 0, 100);
   if (c.hunger <= 0 || c.thirst <= 0) { p.hp -= h * 6; if (!RUN._starveMsg || RUN.t - RUN._starveMsg > 30) { RUN._starveMsg = RUN.t; say(c.hunger <= 0 ? 'หิวจนหน้ามืด...' : 'คอแห้งจนตาลาย...', 2); } if (p.hp <= 0) die(c.hunger <= 0 ? 'อดอาหาร' : 'ขาดน้ำ', 'ร่างกายทนไม่ไหวอีกต่อไป'); }
   if (wasDay !== isDay(c.hour)) { DAY = isDay(c.hour); syncLightUI(); say(DAY ? 'ฟ้าเริ่มสว่าง' : 'มืดแล้ว... ซอมบี้จะออกมามากขึ้น', 3); }
-  for (const d of DOORS) if (d.runKey && !d.locked) RUN.keyUsed = 1;
+  rdClock(); for (const d of DOORS) if (d.runKey && !d.locked) RUN.keyUsed = 1;
   RUN.spT -= dt; if (RUN.spT <= 0) { const s = RUN.site, d = s.danger + (DAY ? 0 : 1); RUN.spT = clamp(85 - d * 12 - RUN.t / 12, 25, 85) * rnd(.8, 1.2);
     const alive = zombies.filter(z => z.state !== 'dead').length; if (alive < 3 + d * 2) spawnOutside(Math.random() < .08 * d ? 'fast' : 'walker', Math.random() < .3); }
   RUN.saveT -= dt; if (RUN.saveT <= 0) { RUN.saveT = 20; campSyncOut(); campSave(); } }
@@ -7093,7 +7118,7 @@ function campSyncOut() { const c = CST, p = player; tkTipsOut(); c.hp = Math.max
 function campLeave() { const c = CST; campSyncOut(); c.inSite = 0; running = false; RUN.on = 0; const s = RUN.site; RUN.site = null; campRestoreRI(); sfx('qDone', .6);
   campLog(`วันที่ ${c.day}: ออกจาก${s.n}`); campSave(); campShow('map'); campToast('ออกจาก' + s.n + ' · เลือกที่หมายต่อไป หรือกลับฐาน', 3.5); }
 // ---------- death (01 ค5: short beat of what happened, then the run stats) ----------
-function campShowEnd(e) { const c = CST; campSyncOut(); RUN.on = 0; RUN.site = null; campRestoreRI(); campDie(e.title || 'ตาย', e.turned ? 'เชื้อทำงานเร็วกว่าที่คิด... อีกไม่นานคุณจะลุกขึ้นมาเดินอีกครั้ง แต่ไม่ใช่ในฐานะคน' : (e.why || 'ซอมบี้รุมกินคุณในความมืด เพื่อนในฐานรอคุณกลับไปอีกหลายคืน'), e.turned); }
+function campShowEnd(e) { const c = CST; campSyncOut(); RUN.on = 0; RUN.site = null; if (RUN.raid) { rdOff(); reset(); running = false; } campRestoreRI(); campDie(e.title || 'ตาย', e.turned ? 'เชื้อทำงานเร็วกว่าที่คิด... อีกไม่นานคุณจะลุกขึ้นมาเดินอีกครั้ง แต่ไม่ใช่ในฐานะคน' : (e.why || 'ซอมบี้รุมกินคุณในความมืด เพื่อนในฐานรอคุณกลับไปอีกหลายคืน'), e.turned); }
 function campDie(title, why, turned) { const c = CST; c.dead = { title, why, turned: turned ? 1 : 0, day: c.day, hour: c.hour, at: c.at }; c.hp = 0; campLog(`วันที่ ${c.day}: ${title}`); campSave(); campShow('dead'); }
 function campDeadView() { const c = CST, s = c.stats, d = c.dead || {};
   cpV().innerHTML = `<div class="dead"><h1>${esc2(d.title || 'ตาย')}</h1><p style="color:#d8b0a8">${esc2(d.why || '')}</p>
@@ -7104,7 +7129,7 @@ function campDeadView() { const c = CST, s = c.stats, d = c.dead || {};
     <p><button id="cpDN">เริ่มตัวละครใหม่</button> <button class="g" id="cpDT">หน้าแรก</button></p></div>`;
   $('cpDN').onclick = () => campShow('title'); $('cpDT').onclick = () => campShow('title'); }
 // ---------- start card button ----------
-(function () { const b = document.createElement('button'); b.id = 'campGo'; b.textContent = '▶ เอาชีวิตรอด (เกมเต็ม v30)'; b.style.cssText = 'background:#c9a24a;color:#1a1408;font-size:18px;margin:0 8px 8px 0';
+(function () { const b = document.createElement('button'); b.id = 'campGo'; b.textContent = '▶ เอาชีวิตรอด (เกมเต็ม v31)'; b.style.cssText = 'background:#c9a24a;color:#1a1408;font-size:18px;margin:0 8px 8px 0';
   $('campSlot').appendChild(b); b.onclick = () => { ensureAudio(); campShow('title'); }; })();
 // a reload while inside a site: no route cheating (01 ค4): 'เล่นต่อ' puts you on the map at that site with the last autosave (every 20 s)
 
@@ -7211,9 +7236,9 @@ function bbNightAfter(lines) { const c = CST, b = c.base;
 function bbFinish(id, lines) { const s = bbS(id); s.st = 'a'; s.lv = s.to; delete s.rem; delete s.tot; delete s.to; for (const m of bbCrew(id)) if (!BB[s.b].j) m.job = 'rest'; bbCrew(id).slice(BB[s.b].j || 0).forEach(m => { m.job = 'rest'; });
   lines.push(`สร้างเสร็จ: ${BB[s.b].n} ระดับ ${s.lv} (${BB[s.b].e[s.lv - 1]})`); campLog(`วันที่ ${CST.day}: ${BB[s.b].n} ระดับ ${s.lv} เสร็จแล้ว`); }
 // raids: decided in the morning for the coming night, so a working radio can warn (approved u8 / p3); defence decides the outcome
-function bbPlan(lines) { const c = CST, b = c.base, r = bbLv('radio'); b.raid = 0;
-  if (c.day >= 3 && Math.random() < clamp(.1 + c.day * .006 + (c.karma < 0 ? .06 : 0) + (bbPower().gen && !bbGrid() ? .04 : 0), 0, .38)) b.raid = bbNum(2 + c.day * .2 + Math.random() * 3);
-  if (r >= 1) { if (b.raid) lines.push(`วิทยุเตือน: ฝูงซอมบี้กำลังมาทางนี้ น่าจะถึงคืนนี้ (กำลังฝูง ~${Math.round(b.raid)} · ป้องกันของเรา ${bbNum(bbDefence())})`);
+function bbPlan(lines) { const c = CST, b = c.base, r = bbLv('radio'); b.raid = 0; delete b.raidE; delete b.rdN; delete b.rdF;
+  if (c.day >= 3 && Math.random() < clamp(.1 + c.day * .006 + (c.karma < 0 ? .06 : 0) + (bbPower().gen && !bbGrid() ? .04 : 0), 0, .38)) { b.raid = bbNum(2 + c.day * .2 + Math.random() * 3); b.raidE = c.day * 24 + c.hour + 24; }
+  if (r >= 1) { if (b.raid) lines.push(`วิทยุเตือน: ฝูงซอมบี้กำลังมาทางนี้ (กำลังฝูง ~${Math.round(b.raid)} · ป้องกันของเรา ${bbNum(bbDefence())}) ถ้าออกไป ต้องกลับมาสู้ภายในหนึ่งวัน ถ้านอนที่ฐาน พวกมันจะมาถึงกลางดึก`);
     if (!b.hot || c.day > b.hot.until) { const L = SITES.filter(s => !s.base), s = L[(Math.random() * L.length) | 0]; b.hot = { id: s.id, until: c.day + 2 + Math.ceil(skBest('radio') / 2) }; lines.push(`ข่าววิทยุ: ที่ "${s.n}" ยังมีของเหลืออยู่มาก (ถึงวันที่ ${b.hot.until})`); } }
   if (b.hot && c.day > b.hot.until) b.hot = null;
   if (r >= 2 && (!b.trader || c.day >= b.trader.next)) { const G = [['food_can_pork', 3, 4], ['food_water_gallon', 2, 5], ['med_drug_antibiotic', 1, 6], ['med_kit_pouch', 1, 5], ['ammo_round_9mm', 12, 6], ['ammo_round_12ga', 6, 6], ['build_soil', 1, 6], ['build_water_filter', 1, 8], ['build_power_generator_small', 1, 12], ['fuel_fuel_gas_can', 1, 6], ['parts_metal_sheet', 4, 6], [skBookDrop({ tier: 2 }), 1, 5]];
@@ -7314,7 +7339,7 @@ function bbDetail(id) { const c = CST;
     <h3>อัปเกรด</h3>${un ? bbRow(bbIco(s.b), 'ระดับ ' + (s.lv + 1), [b.e[s.lv], ...un.out, `งาน ${s.lv + 1} วัน (ระหว่างนั้นใช้ห้องไม่ได้)`], `<button data-do="up" ${un.ok ? '' : 'disabled'}>อัปเกรด</button>`) : '<p>ระดับสูงสุดแล้ว</p>'}
     ${id === 'FN' ? '' : `<h3>รื้อ</h3>${bbRow(bbIco('stage'), 'รื้อ' + b.n, [`ได้ชิ้นส่วนคืน ${Math.floor(b.p / 2)} · ช่องกลายเป็นที่ว่าง`], '<button class="g" data-do="demo">รื้อ</button>')}`}` }; }
 function bbRadioH() { const b = CST.base, r = bbLv('radio'); if (!r) return '<p>ไม่มีเสียงอะไรเลย ต้องมีไฟฟ้าก่อน</p>'; const h = b.hot && siteById(b.hot.id);
-  return `<div class="bbN">${b.raid ? bbNo(`คืนนี้ฝูงซอมบี้กำลังมา กำลังฝูง ~${Math.round(b.raid)} · ป้องกันของเรา ${bbNum(bbDefence())}`) : 'คืนนี้ไม่มีรายงานฝูงซอมบี้'}</div>${h ? `<div class="bbN">ของเหลือมากที่ "${h.n}" ถึงวันที่ ${b.hot.until}</div>` : ''}
+  return `<div class="bbN">${b.raid ? bbNo(`ฝูงซอมบี้กำลังมาที่ฐาน กำลังฝูง ~${Math.round(b.raid)} · ป้องกันของเรา ${bbNum(bbDefence())}`) : 'คืนนี้ไม่มีรายงานฝูงซอมบี้'}</div>${h ? `<div class="bbN">ของเหลือมากที่ "${h.n}" ถึงวันที่ ${b.hot.until}</div>` : ''}
     ${r >= 2 && b.trader ? `<h3>พ่อค้าเร่</h3>${b.trader.of.every(o => o.sold) ? '<p>แลกของกันหมดแล้ว รอเขากลับมารอบหน้า</p>' : bbRow(icoQ((b.trader.of.find(o => !o.sold) || {}).id), 'ลุงเปี๊ยก', [b.trader.of.filter(o => !o.sold).map(o => `${itm(o.id).th} x${o.n}`).join(' · '), 'ไม่มีเงิน มีแต่ของแลกของ'], '<button data-do="trade">แลกของ</button>')}` : ''}`; }
 function bbDo(a, k) { const c = CST, id = BB_SEL, s = c.base.s[id], work = (d, to) => { bbFree(id); Object.assign(s, { st: 'b', rem: d, tot: d, to }); delete s.lv; delete s.was; sfx('craftH', .7); };
   if (a === 'store') CP_TAB = 'store'; if (a === 'ppl') CP_TAB = 'ppl'; if (a === 'craft') CP_TAB = 'craft'; if (a === 'skill') CP_TAB = 'skill'; if (a === 'train') return skTrain(k); if (a === 'line') { const m = c.members[+k]; m.train = m.train === 'melee' ? 'gun' : 'melee'; }
@@ -7895,6 +7920,293 @@ const tkTraderNew = () => { CST.trd.want = tkRnd(['food', 'med', 'ammo']); };
 #cp .tkD{position:absolute;left:4px;bottom:2px;font-size:8px;letter-spacing:-1px;color:#7a5a14;text-decoration:none}#cp .tkT{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:44px;font-size:14px}#cp .tkt{display:flex;align-items:center;gap:6px;padding:3px 10px!important;font-size:13px!important}#cp .tkt img{width:24px;height:24px;object-fit:contain}#cp .tkt i{font-style:normal;opacity:.7}
 #cp .tkP{position:sticky;top:-14px;z-index:3;box-shadow:0 4px 10px #0004;background:#e9dfc4;border:2px solid #8f8468;border-radius:8px;padding:8px 12px}#cp .tkP p{margin:4px 0 8px;font-size:14px}#cp .mem .tkBt{display:flex;flex-direction:column;gap:5px;margin-left:auto}#cp .mem .tkBt button{padding:4px 12px;white-space:nowrap}
 @media (max-width:900px){#cp .tkP{top:-10px;padding:5px 8px}#cp .tkP p{margin:2px 0 4px;font-size:13px;line-height:1.3}#cp .tkP .tkT{flex-wrap:nowrap;overflow-x:auto;min-height:46px}#cp .tkP .tkt{white-space:nowrap;flex:none}#cp .tkP .tkE{margin:4px 0;padding:4px 8px;font-size:13px}#cp .tkA button{padding:4px 7px;gap:6px;font-size:13.5px}#cp .tkI{width:22px;height:22px}#cp .bbF.big{width:58px;height:58px}#cp .tkS p{font-size:15px}#cp .tkS{min-height:0;padding:7px 10px}#cp .tkM{grid-template-columns:62px 1fr 48px}}`; document.head.appendChild(s); })();
+
+// ======================================================================
+// v31 PLAYABLE BASE RAIDS (system 4) + the first 3D scene of the starting base B01.
+// Rules: 10 ข10 (the radio warns, the raid quest starts when you come home, not home within one day = decided by the defence value),
+// 14 ก3 (the scene includes the ground around the house: defending is mainly shooting outside, zombies getting inside is much harder),
+// 14 ก2 / ก9 (storage with the parking next to it, known plan errors corrected), 02 R12-R16, 02 ง8 ง9 ง13 (real sizes).
+// Everything the player built on the base page (CST.base slots, fence level, tower, power) stands in the scene and works in the fight.
+// All numbers are placeholders to tune (01 ก9).
+// ======================================================================
+const LAB_PROPS = {"bed_home":{"n":"เตียงไม้ในบ้าน","s":[2,1,0.95,0],"p":[[0,0,0,0.04,1,1,"#6e5236","planks"],[0.04,0.02,0,0.95,0.96,0.36,"#7a5a3c","none"],[0.05,0.03,0.36,0.93,0.94,0.2,"#d8d0c0","none"],[0.07,0.12,0.56,0.2,0.76,0.11,"#efe8da","none"],[0.32,0.02,0.56,0.66,0.96,0.05,"#8a4a3a","none"],[0.32,0.97,0.3,0.66,0.03,0.3,"#8a4a3a","fold"],[0.96,0,0,0.04,1,0.55,"#6e5236","planks"]]},"wardrobe":{"n":"ตู้เสื้อผ้า","s":[1.5,0.75,2,0],"p":[[0,0,0,1,1,0.06,"#4a3828","none"],[0,0,0.06,1,1,0.94,"#6e5236","doors2"]]},"toilet":{"n":"ชักโครก","s":[0.5,0.75,0.8,0],"p":[[0.1,0,0.45,0.8,0.3,0.55,"#e4e2da","none"],[0.2,0.3,0,0.6,0.6,0.5,"#e4e2da","none"],[0.15,0.28,0.5,0.7,0.66,0.05,"#d0cec4","none"]]},"sink":{"n":"อ่างล้างมือ + ตู้ใต้อ่าง","s":[0.75,0.5,0.85,0],"p":[[0,0.1,0,1,0.9,0.88,"#cfcabc","doors2"],[0,0,0.88,1,1,0.12,"#e8e4da","none"]]},"bathtub":{"n":"อ่างอาบน้ำ","s":[2,0.75,0.55,0],"p":[[0,0,0,1,1,1,"#e4e2da","panel"],[0.05,0.12,0.86,0.9,0.76,0.14,"#8aa4b0","none"]]},"kitchen":{"n":"เคาน์เตอร์ครัวพร้อมซิงก์","s":[2,0.75,0.9,0],"p":[[0,0.05,0,1,0.95,0.93,"#a89a80","doors2"],[0,0,0.93,1,1,0.07,"#c8c4ba","none"],[0.55,0.2,0.93,0.3,0.6,0.07,"#5a6068","none"],[0.68,0.1,1,0.04,0.1,0.25,"#9aa2aa","none"]]},"stove":{"n":"เตาแก๊สตั้งพื้น","s":[1,0.75,0.9,0],"p":[[0,0,0,1,1,0.9,"#3a3d44","doors2"],[0,0,0.9,1,1,0.04,"#55595f","none"],[0.15,0.2,0.94,0.25,0.25,0.06,"#1c1d20","none"],[0.6,0.2,0.94,0.25,0.25,0.06,"#1c1d20","none"],[0.15,0.6,0.94,0.25,0.25,0.06,"#1c1d20","none"],[0.6,0.6,0.94,0.25,0.25,0.06,"#1c1d20","none"]]},"dining":{"n":"โต๊ะกินข้าว","s":[1.5,1,0.75,0],"p":[[0,0,0.93,1,1,0.07,"#8a6040","none"],[0.05,0.08,0,0.05,0.08,0.93,"#6e4a30","none"],[0.9,0.08,0,0.05,0.08,0.93,"#6e4a30","none"],[0.05,0.84,0,0.05,0.08,0.93,"#6e4a30","none"],[0.9,0.84,0,0.05,0.08,0.93,"#6e4a30","none"]]},"chair":{"n":"เก้าอี้ไม้","s":[0.5,0.5,0.9,0],"p":[[0.1,0.1,0,0.1,0.1,0.47,"#5e4028","none"],[0.8,0.1,0,0.1,0.1,0.47,"#5e4028","none"],[0.1,0.8,0,0.1,0.1,0.47,"#5e4028","none"],[0.8,0.8,0,0.1,0.1,0.47,"#5e4028","none"],[0.05,0.05,0.47,0.9,0.9,0.05,"#8a6040","none"],[0.05,0.05,0.52,0.9,0.12,0.48,"#7a5434","planks"]]},"sofa":{"n":"โซฟา","s":[2,1,0.85,0],"p":[[0.02,0.05,0,0.04,0.1,0.12,"#2a2420","none"],[0.94,0.85,0,0.04,0.1,0.12,"#2a2420","none"],[0,0,0.12,1,1,0.35,"#5a4a6a","none"],[0.08,0,0.47,0.84,0.32,0.53,"#5e4e70","fabric"],[0.08,0.32,0.47,0.84,0.66,0.14,"#6a5a7c","fabric"],[0,0,0.12,0.08,1,0.6,"#544462","none"],[0.92,0,0.12,0.08,1,0.6,"#544462","none"]]},"armchair":{"n":"เก้าอี้นวม","s":[1,1,0.85,0],"p":[[0,0,0.1,1,1,0.37,"#7a4a3a","none"],[0.14,0,0.47,0.72,0.3,0.53,"#82523f","fabric"],[0.14,0.3,0.47,0.72,0.66,0.14,"#8e5c48","none"],[0,0,0.1,0.14,1,0.62,"#704434","none"],[0.86,0,0.1,0.14,1,0.62,"#704434","none"],[0.05,0.05,0,0.06,0.1,0.1,"#2a2420","none"],[0.89,0.85,0,0.06,0.1,0.1,"#2a2420","none"]]},"tv":{"n":"ชั้นวางทีวี + ทีวี","s":[1.5,0.5,1.15,0],"p":[[0,0,0,1,1,0.43,"#5a4030","drawers"],[0.4,0.35,0.43,0.2,0.3,0.04,"#202226","none"],[0.12,0.42,0.47,0.76,0.1,0.5,"#202226","screen"]]},"desk":{"n":"โต๊ะทำงาน","s":[1.5,0.75,0.75,0],"p":[[0,0,0.94,1,1,0.06,"#9a8a70","none"],[0.62,0.05,0,0.36,0.9,0.94,"#7a6c58","drawers"],[0.03,0.08,0,0.04,0.08,0.94,"#55606a","none"],[0.03,0.84,0,0.04,0.08,0.94,"#55606a","none"]]},"cabinet":{"n":"ตู้ไม้บานคู่","s":[1,0.5,1,0],"p":[[0,0,0,1,1,1,"#7a5a3c","doors2"]]},"crate":{"n":"ลังไม้","s":[0.5,0.5,0.45,0],"p":[[0,0,0,1,1,1,"#a07c4c","crate"]]},"workbench":{"n":"โต๊ะช่าง","s":[2,0.75,0.9,0],"p":[[0,0,0.88,1,1,0.12,"#8a6a48","none"],[0,0,0,1,1,0.88,"#4a4e56","drawers"]]},"drum":{"n":"ถังน้ำมัน 200 ลิตร","s":[0.75,0.75,0.9,0],"p":[[0,0,0,1,1,1,"#3a5a7a","planks"],[0.6,0.2,1,0.15,0.15,0.02,"#2a3a4a","none"]]},"generator":{"n":"เครื่องปั่นไฟเล็ก","s":[1,0.75,0.6,0],"p":[[0,0,0,1,1,1,"#3a3d44","none"],[0.08,0.1,0.1,0.84,0.8,0.8,"#b0382c","vent"],[0.6,0.2,0.9,0.25,0.3,0.15,"#2a2c30","none"]]},"water_tank":{"n":"ถังเก็บน้ำ","s":[1.5,1,2.2,0],"p":[[0,0,0,1,1,0.1,"#55606a","none"],[0.05,0.05,0.1,0.9,0.9,0.9,"#4a7aa0","planks"]]},"rainbarrel":{"n":"ถังเก็บน้ำฝน","s":[0.75,0.75,1,0],"p":[[0,0,0,1,1,0.95,"#3a6a8a","planks"],[0,0,0.95,1,1,0.05,"#2e5672","none"]]},"planter":{"n":"แปลงผัก","s":[3,1,0.55,0],"p":[[0,0,0,1,1,0.5,"#6e5236","planks"],[0.02,0.05,0.5,0.96,0.9,0.04,"#3a2a1c","none"],[0.06,0.2,0.54,0.08,0.6,0.46,"#4a8a3a","none"],[0.2,0.3,0.54,0.1,0.5,0.36,"#5a9a44","none"],[0.36,0.2,0.54,0.08,0.6,0.46,"#4a8a3a","none"],[0.52,0.3,0.54,0.1,0.5,0.4,"#5a9a44","none"],[0.68,0.2,0.54,0.08,0.6,0.46,"#4a8a3a","none"],[0.84,0.3,0.54,0.1,0.5,0.36,"#5a9a44","none"]]},"sandbags":{"n":"กระสอบทรายกั้น","s":[1.5,0.5,0.7,0],"p":[[0,0,0,0.34,1,0.34,"#9a8a62","fold"],[0.33,0,0,0.34,1,0.34,"#8e7e58","fold"],[0.66,0,0,0.34,1,0.34,"#9a8a62","fold"],[0.16,0,0.33,0.34,1,0.34,"#a0906a","fold"],[0.5,0,0.33,0.34,1,0.34,"#948460","fold"],[0.33,0,0.66,0.34,1,0.34,"#9a8a62","fold"]]},"tires":{"n":"กองยางรถยนต์","s":[0.75,0.75,0.8,0],"p":[[0,0,0,1,1,0.24,"#26282c","planks"],[0.04,0.03,0.25,1,1,0.24,"#2c2e32","planks"],[0,0,0.5,1,1,0.24,"#26282c","planks"],[0.3,0.3,0.74,0.4,0.4,0.02,"#0e0f10","none"]]},"pallet":{"n":"พาเลทไม้","s":[1.25,1,0.15,0],"p":[[0,0,0,1,1,0.35,"#8a6a44","none"],[0,0,0.35,1,1,0.3,"#6e5236","none"],[0,0,0.65,1,1,0.35,"#9a7a50","planks"]]},"med_shelf":{"n":"ชั้นวางยา","s":[1,0.5,1.8,0],"p":[[0,0,0,1,1,1,"#5d8a6a","shelves"]]},"bed":{"n":"เตียงคนไข้ (ด้านข้าง)","s":[2,1,1,0],"p":[[0,0.02,0,0.025,0.05,1,"#9aa2aa","none"],[0,0.93,0,0.025,0.05,1,"#9aa2aa","none"],[0.975,0.02,0,0.025,0.05,0.75,"#9aa2aa","none"],[0.975,0.93,0,0.025,0.05,0.75,"#9aa2aa","none"],[0.02,0.04,0,0.03,0.04,0.06,"#222428","none"],[0.95,0.92,0,0.03,0.04,0.06,"#222428","none"],[0,0.07,0.45,0.02,0.86,0.45,"#c8ccd0","panel"],[0,0,0.96,0.025,1,0.04,"#b0b8c0","none"],[0.98,0.07,0.42,0.02,0.86,0.28,"#c8ccd0","panel"],[0.975,0,0.71,0.025,1,0.04,"#b0b8c0","none"],[0.025,0.03,0.3,0.95,0.94,0.06,"#7c8792","none"],[0.03,0.05,0.36,0.94,0.9,0.16,"#d8d4c8","none"],[0.05,0.15,0.52,0.2,0.7,0.09,"#f2efe6","none"],[0.3,0.04,0.52,0.06,0.92,0.035,"#ece8de","none"],[0.36,0.04,0.52,0.61,0.92,0.035,"#6f8f7a","none"],[0.3,0.96,0.3,0.67,0.03,0.255,"#6f8f7a","fold"]]},"bookshelf":{"n":"ตู้หนังสือ","s":[1,0.5,1.9,0],"p":[[0,0,0,1,1,1,"#6e5236","shelves"]]},"iv":{"n":"เสาน้ำเกลือ","s":[0.25,0.25,1.8,0],"p":[[0,0,0,1,1,0.03,"#55606a","none"],[0.4,0.4,0.03,0.2,0.2,0.97,"#b0b8c0","none"],[0.1,0.4,0.72,0.4,0.2,0.14,"#cfe4ea","glass"]]},"floormat":{"n":"ฟูกปูพื้น","s":[2,1,0.2,0],"p":[[0,0,0,1,1,0.8,"#c8c0b0","none"],[0.05,0.15,0.8,0.18,0.7,0.2,"#ece6da","none"],[0.3,0,0.8,0.7,1,0.12,"#5a6a7a","none"]]},"cooler":{"n":"ตู้กดน้ำดื่ม","s":[0.5,0.5,1.4,0],"p":[[0,0,0,1,1,0.66,"#dcdcd6","panel"],[0.15,0.15,0.66,0.7,0.7,0.34,"#6a9ac0","glass"]]},"plant":{"n":"ต้นไม้กระถาง","s":[0.5,0.5,1.2,0],"p":[[0.2,0.2,0,0.6,0.6,0.28,"#a0583a","none"],[0.05,0.1,0.28,0.9,0.8,0.3,"#3e6a3a","none"],[0.15,0.2,0.55,0.7,0.6,0.28,"#4a7a40","none"],[0.3,0.3,0.8,0.4,0.4,0.2,"#558a4a","none"]]},"bin":{"n":"ถังขยะ","s":[0.5,0.5,0.7,0],"p":[[0.1,0.1,0,0.8,0.8,0.9,"#3e6a4a","planks"],[0.05,0.05,0.9,0.9,0.9,0.1,"#335a3e","none"]]},"gas":{"n":"ถังแก๊สหุงต้ม","s":[0.5,0.5,0.7,0],"p":[[0.1,0.1,0,0.8,0.8,0.82,"#b0382c","none"],[0.3,0.3,0.82,0.4,0.4,0.1,"#8a2c22","none"],[0.42,0.42,0.92,0.16,0.16,0.08,"#9aa2aa","none"]]},"woodfence":{"n":"รั้วไม้","s":[2,0.25,1.2,0],"p":[[0,0,0,0.05,1,1,"#6e5236","none"],[0.95,0,0,0.05,1,1,"#6e5236","none"],[0,0.2,0.25,1,0.6,0.12,"#8a6a44","none"],[0,0.2,0.7,1,0.6,0.12,"#8a6a44","none"],[0.2,0.4,0,0.08,0.6,0.95,"#7a5c3a","none"],[0.45,0.4,0,0.08,0.6,0.95,"#7a5c3a","none"],[0.7,0.4,0,0.08,0.6,0.95,"#7a5c3a","none"]]},"firstaid":{"n":"ตู้ยาติดผนัง","s":[0.5,0.25,0.5,1.3],"p":[[0,0,0,1,1,1,"#e0dcd0","cross"]]},"washer":{"n":"เครื่องซักผ้า","s":[0.75,0.75,0.85,0],"p":[[0,0,0,1,1,1,"#dcdcd6","none"],[0.2,0.98,0.2,0.6,0.02,0.55,"#7a8a96","screen"],[0.1,0.98,0.85,0.5,0.02,0.08,"#9aa2aa","none"]]}};
+// ---------- plan B01 in metres (one storey long house, porch along the front, x east, y north) ----------
+// House 23.4 x 4.4 m outside: bed 4 | bath 3 | kitchen 4 | living 4.5 | radio 3 | storage 3.5, all 4 m deep; porch 2.4 m; fence 33 x 18.6 m.
+const BS = { hx0: 0, hx1: 23, hy0: 0, hy1: 4, T: .2, fx0: -5, fx1: 28, fy0: -12, fy1: 6.6, wx0: -12, wx1: 35, wy0: -19, wy1: 13.5, gate: [19.25, 22.75], road: [-17.2, -13.6], porch: [-.2, 16.3, -2.6, -.2] };
+const BS_ROOM = {   // win = the window in the N wall, nx1 = where the N wall furniture row must stop, e0 = first free y for the E wall row (from the N side)
+  A: { n: 'ห้องนอน', x0: 0, x1: 4, win: [.5, 1.7] }, B: { n: 'ห้องน้ำ', x0: 4.2, x1: 7.2, win: [4.7, 5.5] }, C: { n: 'ครัว', x0: 7.4, x1: 11.4, win: [7.8, 9.0] },
+  D: { n: 'ห้องนั่งเล่น', x0: 11.6, x1: 16.1, win: [12.2, 13.6], nx1: 14.3, e0: 2.9 }, E: { n: 'ห้องวิทยุ', x0: 16.3, x1: 19.3, win: [16.7, 17.9] }, ST: { n: 'คลัง', x0: 19.5, x1: 23 } };
+const BS_YARD = { F: { x0: 6.4, x1: 9.6, y0: -1.2, y1: -.2 }, G: { x0: 0, x1: 6, y0: -8.6, y1: -5 }, H: { x0: 23.6, x1: 27.4, y0: -10, y1: -5 }, T: { x0: 10.5, x1: 12.5, y0: -10.9, y1: -8.9 } };
+const BS_LAMPS = [[2, 2, 2.65, 2, 2, 3.4], [5.7, 2, 2.65, 5.7, 2, 3], [9.4, 2, 2.65, 9.4, 2, 3.4], [13.85, 2, 2.65, 13.85, 2, 3.6], [17.8, 2, 2.65, 17.8, 2, 3], [21.25, 2, 2.65, 21.25, 2, 3.4],   // rooms
+  [6, -11.62, 3.7, 6, -13, 7], [13.5, -.5, 3.1, 13.5, -6.5, 7], [18.4, -11.62, 3.7, 19.4, -13.2, 7]];                                                                       // floodlights: one on the porch wall, two on poles at the front fence, turned to the road where the fight is
+const BS_FIRE = [16.9, -7.9], bsFireOn = () => MAP_ID === 'base' && !POWER && !DAY;
+const RD_FH = [0, 1.1, 1.35, 1.8], RD_FHP = [0, 24, 44, 70];   // fence height and hits per 2 m piece, by level
+let RD = { on: 0, guards: [], segs: [] };
+const rdS = id => CST && CST.base ? CST.base.s[id] : null;
+const rdFenceLv = () => { const f = rdS('FN'); return !f ? 1 : f.st === 'a' ? f.lv : f.lv || 0; };
+const bsInHouse = (x, y) => x > BS.hx0 && x < BS.hx1 && y > BS.hy0 && y < BS.hy1;
+const bsInYard = (x, y) => x > BS.fx0 && x < BS.fx1 && y > BS.fy0 && y < BS.fy1;
+function mapLamps() { return MAP_ID === 'wh' ? LAMPS_WH.map(([x, y]) => [x, y, 3.8]) : MAP_ID === 'base' ? BS_LAMPS.map(l => [l[3], l[4], l[5]]) : []; }
+function bsGlow() { return !bsFireOn() ? [] : [[BS_FIRE[0], BS_FIRE[1], 6.2]].concat(RD.guards.filter(g => !g.dead).map(g => [g.x, g.y, 4.4])); }   // no power: the fire + the guards' own flashlights show what is near them
+// ---------- boxes ----------
+function bsPart(x0, x1, y0, y1, gaps) {   // partition 0.2 m thick, full height (02 ง3); arch = open passage without a leaf
+  let c = y0; const e = y1, seg = (a, b) => B(0, { x0, x1, y0: a, y1: b, z1: HC, kind: 'part' }); gaps.sort((p, q) => p.a - q.a);
+  for (const gp of gaps) { if (gp.a > c) seg(c, gp.a); const span = { x0, x1, y0: gp.a, y1: gp.b }; B(0, Object.assign({}, span, { z0: 2.1, z1: HC, kind: 'part' }));
+    if (!gp.arch) { const leaf = Object.assign({}, span, { z0: 0, z1: 2.1, kind: 'door', mat: gp.mat, locked: 0, exit: 0, ax: 'y', open: 0, hp: { glass: 5, metal: 9, wood: 7, toilet: 6 }[gp.mat], inner: 'W' });
+      leaf.x0 = x1 - .07; leaf.x1 = x1 - .02; leaf.wspan = [x0, x1]; leaf.c0 = { x0: leaf.x0, x1: leaf.x1, y0: leaf.y0, y1: leaf.y1 }; DOORS.push(B(0, leaf)); } c = gp.b; }
+  if (c < e) seg(c, e); }
+function buildBase() { HC = 2.8; STAIR = { x0: 900, x1: 901, y0: 900, y1: 901, n: 1 }; const T = BS.T, D1 = BS.hy1, W1 = BS.hx1, R0 = BS_ROOM;
+  const win = (a, b, out) => ({ a, b, kind: 'window', breach: 1, out }), dr = (a, mat) => ({ a, b: a + .9, kind: 'door', mat, exit: 0, locked: 0 });
+  wallNS(0, D1, D1 + T, -T, W1 + T, [win(...R0.A.win, 'N'), win(...R0.B.win, 'N'), win(...R0.C.win, 'N'), win(...R0.D.win, 'N'), dr(14.8, 'wood'), win(...R0.E.win, 'N')], 'S');      // N wall, back door from the living room
+  wallNS(0, -T, 0, -T, W1 + T, [win(.6, 1.8, 'S'), dr(2.8, 'wood'), dr(5.3, 'toilet'), dr(9.8, 'wood'), dr(13.3, 'wood'), win(14.7, 15.7, 'S'), dr(17.3, 'wood'), dr(20.8, 'metal')], 'N');   // S wall: every room opens onto the porch (long house)
+  wallEW(0, -T, 0, 0, D1, [win(1.4, 2.6, 'W')], 'E'); wallEW(0, W1, W1 + T, 0, D1, [], 'W');
+  bsPart(4, 4.2, 0, D1, [{ a: .3, b: 1.2, mat: 'toilet' }]); bsPart(7.2, 7.4, 0, D1, []); bsPart(11.4, 11.6, 0, D1, [{ a: .3, b: 1.7, arch: 1 }]); bsPart(16.1, 16.3, 0, D1, [{ a: .3, b: 1.2, mat: 'wood' }]); bsPart(19.3, 19.5, 0, D1, [{ a: .3, b: 1.2, mat: 'wood' }]);
+  for (const x of [-.05, 4.1, 8.2, 12.3, 16.2]) B(0, { x0: x - .07, x1: x + .07, y0: -2.57, y1: -2.43, z1: 2.6, kind: 'post', sight: 0 });   // porch posts (the porch roof is not drawn, like every ceiling: 02 ค22)
+  for (const x of [6, 18.4]) B(0, { x0: x - .07, x1: x + .07, y0: -11.37, y1: -11.23, z1: 3.8, kind: 'post', sight: 0 });   // floodlight poles on the front fence
+  B(0, Object.assign({ z1: .9, kind: 'fire', sight: 0 }, { x0: BS_FIRE[0] - .3, x1: BS_FIRE[0] + .3, y0: BS_FIRE[1] - .3, y1: BS_FIRE[1] + .3 }));   // oil-drum fire: the only yard light when there is no power
+  bsFence();
+  const t = rdS('T'); if (t && t.st === 'a' && t.b === 'tower') { const r = BS_YARD.T; CRATES.push(B(0, { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, z1: 2.0, kind: 'tower', sight: 0, top: 2.0, ladder: 'W', lv: t.lv }));
+    B(0, { x0: r.x0 - .15, x1: r.x0, y0: -10.15, y1: -9.65, z1: 2.4, kind: 'ladder', solid: 0, sight: 0 }); }
+  if (!CST || !CST.car || CST.car.at === 'base') B(0, { x0: 20, x1: 21.8, y0: -7.6, y1: -3.4, z1: 1.45, kind: 'car', sight: 1, sightZ: .95 });   // parked beside the storage (14 ก2), 1 m and more free all round
+  for (const b of L[0]) { b.sightZ = b.sightZ || (b.z1 - b.z0); if (b.z0 >= 2.0) b.solid = 0; }
+  placeProps(); }
+function bsFence() { const lv = rdFenceLv(), h = RD_FH[lv], max = Math.round(RD_FHP[lv] * (1 + .06 * (CST && CST.me ? skBest('carpentry') : 0))), S2 = []; RD.segs = S2; if (!lv) return;
+  const add = (o, gate) => { const b = B(0, Object.assign({ z1: h, kind: 'fence', sight: 0, max: gate ? Math.round(max * .7) : max, lv, gate: gate ? 1 : 0, seg: S2.length }, o)); b.hp = b.max; S2.push(b); };
+  const run = (a, b, mk) => { const n = Math.max(1, Math.round((b - a) / 2)); for (let i = 0; i < n; i++) mk(a + (b - a) * i / n, a + (b - a) * (i + 1) / n); }, t = .06;
+  for (const [a, b] of [[BS.fx0, BS.gate[0]], [BS.gate[1], BS.fx1]]) run(a, b, (p, q) => add({ x0: p, x1: q, y0: BS.fy0 - t, y1: BS.fy0 + t, side: 'S' }));
+  add({ x0: BS.gate[0], x1: BS.gate[1], y0: BS.fy0 - t, y1: BS.fy0 + t, side: 'S' }, 1);
+  run(BS.fx0, BS.fx1, (p, q) => add({ x0: p, x1: q, y0: BS.fy1 - t, y1: BS.fy1 + t, side: 'N' }));
+  run(BS.fy0, BS.fy1, (p, q) => { add({ x0: BS.fx0 - t, x1: BS.fx0 + t, y0: p, y1: q, side: 'W' }); add({ x0: BS.fx1 - t, x1: BS.fx1 + t, y0: p, y1: q, side: 'E' }); }); }
+// ---------- props: the lab's models by id, locked sizes (01 ก13, 02 ค9); returns the same shape as PROPS3D.place ----------
+const BS_MODEL = {};
+function bsModel(id) { if (BS_MODEL[id]) return BS_MODEL[id]; const D = LAB_PROPS[id], [W0, D0, H0, el] = D.s, m = new PROPS3D.Mesh(), dk = (c, k) => PROPS3D.shade(c, k).replace(/^rgb\((\d+),(\d+),(\d+)\)$/, (_, r, g2, b) => '#' + [r, g2, b].map(v => (+v).toString(16).padStart(2, '0')).join(''));
+  for (const [px, py, pz, pw, pd, ph, c, st] of D.p) { const x0 = px * W0, x1 = (px + pw) * W0, y0 = (1 - py - pd) * D0, y1 = (1 - py) * D0, z0 = pz * H0, z1 = (pz + ph) * H0, e = .004; m.box(x0, y0, z0, x1, y1, z1, c);   // lab y = 0 is the back, the engine's y = 0 is the front
+    const F = (a, b, u, v, col) => m.decal([[a, y0 - e, u], [b, y0 - e, u], [b, y0 - e, v], [a, y0 - e, v]], col, [0, -1, 0]), w = x1 - x0, h = z1 - z0;
+    if (st === 'planks') for (let k = 1; k * .15 < Math.max(w, h); k++) w > h ? k * .15 < h && F(x0, x1, z0 + k * .15 - .01, z0 + k * .15, dk(c, -.4)) : k * .15 < w && F(x0 + k * .15 - .01, x0 + k * .15, z0, z1, dk(c, -.4));
+    if (st === 'doors2') { F(x0 + w / 2 - .01, x0 + w / 2 + .01, z0 + .04, z1 - .04, dk(c, -.5)); for (const s of [-1, 1]) F(x0 + w / 2 + s * .07 - .015, x0 + w / 2 + s * .07 + .015, z0 + h * .5, z0 + h * .5 + .1, '#c8b070'); }
+    if (st === 'drawers') for (let k = 0; k < 3; k++) { F(x0 + .03, x1 - .03, z0 + h * (k + .94) / 3, z0 + h * (k + .98) / 3, dk(c, -.5)); F(x0 + w / 2 - .06, x0 + w / 2 + .06, z0 + h * (k + .5) / 3, z0 + h * (k + .5) / 3 + .02, '#c8b070'); }
+    if (st === 'shelves') { const G = ['#c8b070', '#a04040', '#e8e0d0', '#4a7aaa', '#6a9a5a', '#7a5a9a'], n = Math.max(3, Math.round(h / .38)), book = id === 'bookshelf'; F(x0 + .04, x1 - .04, z0 + .04, z1 - .04, dk(c, -.65));
+      for (let k = 0; k < n; k++) { const zz = z0 + .05 + (h - .1) * k / n; m.decal([[x0 + .04, y0 - 2 * e, zz], [x1 - .04, y0 - 2 * e, zz], [x1 - .04, y0 - 2 * e, zz + .025], [x0 + .04, y0 - 2 * e, zz + .025]], dk(c, .15), [0, -1, 0]);
+        for (let x = x0 + .06, i = k * 3; x < x1 - .12; i++) { const gw = book ? .05 : .11, gh = (h / n - .07) * (.7 + (i * 7 % 4) * .08); if ((i * 5 + k) % 7) m.decal([[x, y0 - 2 * e, zz + .025], [x + gw, y0 - 2 * e, zz + .025], [x + gw, y0 - 2 * e, zz + gh], [x, y0 - 2 * e, zz + gh]], G[(i * 5 + k) % 6], [0, -1, 0]); x += gw + .012; } } }
+    if (st === 'screen') F(x0 + .03, x1 - .03, z0 + .04, z1 - .03, '#0e1418'); if (st === 'crate') { F(x0, x1, z0 + h * .45, z0 + h * .55, dk(c, -.35)); F(x0, x0 + .05, z0, z1, dk(c, -.3)); F(x1 - .05, x1, z0, z1, dk(c, -.3)); }
+    if (st === 'cross') { F(x0 + w * .42, x0 + w * .58, z0 + h * .2, z0 + h * .8, '#c0392b'); F(x0 + w * .2, x0 + w * .8, z0 + h * .42, z0 + h * .58, '#c0392b'); } if (st === 'vent') for (let k = 1; k < 5; k++) F(x0 + w * .15, x1 - w * .15, z0 + h * k / 6, z0 + h * k / 6 + .02, dk(c, -.5)); }
+  return BS_MODEL[id] = { W: W0, D: D0, H: H0, elev: el, name: D.n, faces: m.f }; }
+function bsPlace(id, x0, y0, z, rot, dark) { if (PROPS3D.ids.includes(id)) return PROPS3D.place(id, x0, y0, z, rot); const M = bsModel(id), r = rot, fw = r % 180 ? M.D : M.W, fd = r % 180 ? M.W : M.D, ze = z + M.elev;
+  const T = r === 0 ? p => [x0 + p[0], y0 + p[1], ze + p[2]] : r === 90 ? p => [x0 + fw - p[1], y0 + p[0], ze + p[2]] : r === 180 ? p => [x0 + M.W - p[0], y0 + M.D - p[1], ze + p[2]] : p => [x0 + p[1], y0 + fd - p[0], ze + p[2]];
+  const N = r === 0 ? n => n : r === 90 ? n => [-n[1], n[0], n[2]] : r === 180 ? n => [-n[0], -n[1], n[2]] : n => [n[1], -n[0], n[2]];
+  return { id, name: M.name, rot: r, faces: M.faces.map(f => ({ v: f.v.map(T), c: f.c, a: f.a, n: N(f.n) })), x0, x1: x0 + fw, y0, y1: y0 + fd, z0: ze, z1: ze + M.H, H: M.elev + M.H }; }
+const bsSize = id => { if (!PROPS3D.ids.includes(id)) return LAB_PROPS[id].s; const p = PROPS3D.place(id, 0, 0, 0, 0); return [p.x1 - p.x0, p.y1 - p.y0, p.H, 0]; };
+// what stands in a slot, per building and level. Layouts follow the usual real room: big things along the back wall, the middle free (02 ค13)
+const BS_SET = { bed: lv => ['bed_home', 'wardrobe'].concat(lv > 1 ? ['cabinet'] : []), bath: lv => ['bathtub', 'toilet', 'sink'].concat(lv > 2 ? ['washer'] : []), radio: () => ['desk', 'cabinet', 'bin'], kitchen: () => ['kitchen', 'stove', 'fridge', '*dining'],
+  clinic: lv => ['bed', 'med_shelf', 'iv'].concat(lv > 1 ? ['cabinet'] : []), shop: lv => ['workbench', 'cabinet', 'crate'].concat(lv > 1 ? ['tires'] : []), filter: lv => ['drum', 'drum', 'cooler'].concat(lv > 1 ? ['drum'] : []), lounge: lv => ['sofa', 'tv', 'armchair'].concat(lv > 1 ? ['plant'] : []),
+  library: lv => ['desk', 'bookshelf', 'bookshelf'].slice(0, lv > 1 ? 3 : 2), garden: lv => ['planter', 'planter'].concat(lv > 1 ? ['rainbarrel'] : []), rain: lv => ['rainbarrel', 'rainbarrel'].concat(lv > 1 ? ['water_tank'] : []), gen: lv => ['generator', 'gas', 'drum'].concat(lv > 1 ? ['drum'] : []),
+  yard: lv => ['floormat', 'tires', 'sandbags'].concat(lv > 1 ? ['sandbags'] : []), stage: lv => ['pallet', 'pallet', 'crate', 'crate'].concat(lv > 1 ? ['drum'] : []) };
+const BS_SET_PORCH = { shop: ['workbench', 'cabinet'], lounge: ['armchair', 'armchair', 'plant'], filter: ['drum', 'drum', 'cooler'] };
+const BS_SET_B = { in: ['crate', 'crate', 'boxes'], out: ['pallet', 'crate', 'crate'] };   // building site
+function bsRow(room, ids, out) { const r = BS_ROOM[room], y1 = BS.hy1; let xa = r.x0, xb = r.nx1 || r.x1, ye = r.e0 || y1 - 1, yw = y1 - 1.1; const winR = r.win ? r.win[1] : r.x0;
+  for (const id0 of ids) { const id = id0.replace('*', ''), [w, d, h] = bsSize(id);
+    if (id0[0] === '*') { const cx = (r.x0 + r.x1) / 2 - w / 2 - .4, cy = 1.5; out.push([id, cx, cy, 0]); out.push(['chair', cx + .2, cy - .5, 180]); continue; }   // the table stands free with a chair at the front side
+    const tall = h > .96; if (tall ? xb - w >= Math.max(xa, winR) - .001 : xa + w <= xb + .001) { if (tall) { xb -= w; out.push([id, xb, y1 - d, 0]); } else { out.push([id, xa, y1 - d, 0]); xa += w; } continue; }
+    if (ye - w >= 1.35) { out.push([id, r.x1 - d, ye - w, 270]); ye -= w; } else if (yw - w >= 1.35 && room !== 'A') { out.push([id, r.x0, yw - w, 90]); yw -= w; } } }
+function bsYardRow(r, ids, out) { let x = r.x0, y = r.y1, dm = 0; for (const id of ids) { const [w, d] = bsSize(id); if (x + w > r.x1 + .01) { x = r.x0; y -= dm + 1; dm = 0; } if (y - d < r.y0 - .4) return; out.push([id, x, y - d, 0]); x += w + (r === BS_YARD.F ? .1 : id === 'crate' || id === 'drum' || id === 'pallet' || id === 'rainbarrel' ? .1 : 1); dm = Math.max(dm, d); } }
+function bsPropList() { const out = [], dark = [];
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) { const s = rdS(id) || { st: 'e' }, room = !!BS_ROOM[id], n0 = out.length; let ids = null;
+    if (s.st === 'a' || s.st === 'x') { const b = s.b, lv = s.lv || s.was || 1; ids = id === 'F' && BS_SET_PORCH[b] || (BS_SET[b] || (() => []))(lv); } else if (s.st === 'b') ids = room ? BS_SET_B.in : BS_SET_B.out; else if (room) ids = ['floormat', 'crate'];
+    if (!ids) continue; room ? bsRow(id, ids, out) : bsYardRow(BS_YARD[id], ids, out); if (s.st === 'x') for (let i = n0; i < out.length; i++) dark[i] = 1; }
+  bsRow('ST', ['rack', 'boxes', 'rack'], out); return out.map((o, i) => ({ f: 0, id: o[0], x: o[1], y: o[2], rot: o[3], dark: dark[i] })); }
+// ---------- walking: the fence counts as a way through for zombies (they tear it down), dearer than a hole ----------
+const bsInWorld = (x, y) => x > BS.wx0 + R && x < BS.wx1 - R && y > BS.wy0 + R && y < BS.wy1 - R;
+let BS_W = null;
+function BS_NAVW() { BS_W = null; }
+function bsWeights() { BS_W = new Uint8Array(GW * GH).fill(1); for (const b of L[0]) { if (!b.solid) continue; const w = b.kind === 'fence' ? 12 + b.lv * 4 : b.kind === 'door' ? 8 : b.kind === 'window' ? 12 : 0; if (!w) continue; const [ax, ay] = cellOf(b.x0 - R, b.y0 - R), [bx, by] = cellOf(b.x1 + R, b.y1 + R);
+    for (let gy = Math.max(0, ay); gy <= Math.min(GH - 1, by); gy++) for (let gx = Math.max(0, ax); gx <= Math.min(GW - 1, bx); gx++) { const [x, y] = cellC(gx, gy); if (x + R > b.x0 && x - R < b.x1 && y + R > b.y0 && y - R < b.y1) BS_W[gy * GW + gx] = Math.max(BS_W[gy * GW + gx], w); } }
+  for (const w of WINS) if (w.broken) { const [gx, gy] = cellOf((w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2); if (gx >= 0 && gy >= 0) BS_W[gy * GW + gx] = 5; } }
+function bsFlow(x, y) { const N = GW * GH, d = new Int16Array(N).fill(-1), none = new Int16Array(N).fill(-1), [cx, cy] = cellOf(x, y), q = [[]], st = clamp(cy, 0, GH - 1) * GW + clamp(cx, 0, GW - 1), nv = NAV[0]; if (!BS_W) bsWeights();
+  if (nv[st]) q[0].push(st); else { d[st] = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const gx = cx + i, gy = cy + j; if (gx >= 0 && gy >= 0 && gx < GW && gy < GH && nv[gy * GW + gx]) q[0].push(gy * GW + gx); } }   // the target stands on something (tower): every free cell around it counts
+  for (let v = 0; v < q.length; v++) { const Q = q[v]; if (!Q) continue; for (const i of Q) { if (d[i] >= 0 && i !== st) continue; if (i === st && v) continue; d[i] = v; const gx = i % GW, gy = (i / GW) | 0;
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = gx + ox, ny = gy + oy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue; const j = ny * GW + nx; if (!nv[j] || d[j] >= 0) continue; const w = v + BS_W[j]; (q[w] || (q[w] = [])).push(j); } } }
+  return [d, none, none]; }
+// ---------- looks ----------
+const TEX_BS_IN = pxTex(160, 120, (g, w, h) => { const r = seeded(61), P = ['#a39a80', '#9e957b', '#a89f85'];   // cream painted boards over a wooden dado (old Thai wooden house)
+  for (let x = 0; x < w; x += 8) { const c = P[(r() * 3) | 0]; g.fillStyle = c; g.fillRect(x, 0, 8, h); g.fillStyle = shade(c, .78); g.fillRect(x + 7, 0, 1, h); g.fillStyle = shade(c, 1.08); g.fillRect(x, 0, 1, h); }
+  const tb = h - 36; for (let x = 0; x < w; x += 8) { const c = ['#6e5236', '#684d32', '#74573a'][(r() * 3) | 0]; g.fillStyle = c; g.fillRect(x, tb, 8, 36); g.fillStyle = shade(c, .6); g.fillRect(x + 7, tb, 1, 36); }
+  g.fillStyle = '#4a3422'; g.fillRect(0, tb - 3, w, 3); g.fillStyle = '#8c6a46'; g.fillRect(0, tb - 3, w, 1); for (let i = 0; i < 8; i++) { const x = (r() * w) | 0, l = 14 + r() * 34; for (let y = 0; y < l; y++) if (y & 1) pset(g, x, y, 'rgba(70,60,40,.45)'); } });
+const TEX_BS_OUT = pxTex(160, 120, (g, w, h) => { const r = seeded(17);   // weathered teal clapboard, 0.2 m boards
+  for (let y = 0; y < h; y += 8) { const c = ['#3d5450', '#3a504c', '#415954', '#384c49'][(r() * 4) | 0]; g.fillStyle = c; g.fillRect(0, y, w, 8); g.fillStyle = shade(c, 1.2); g.fillRect(0, y, w, 1); g.fillStyle = shade(c, .55); g.fillRect(0, y + 7, w, 1); const x = (r() * w) | 0; g.fillRect(x, y, 1, 8); }
+  for (let i = 0; i < 50; i++) { const x = (r() * w) | 0, y = (r() * h) | 0; g.fillStyle = '#6a5a44'; g.fillRect(x, y, 2 + r() * 5, 1); } g.fillStyle = '#2a2f2c'; g.fillRect(0, h - 5, w, 5); });
+for (const t of [TEX_BS_IN, TEX_BS_OUT]) t.repeat.set(1, 4 / 3);
+function bsFloor() { const [rx0, ry0, rx1, ry1] = [BS.wx0 - .5, BS.wy0 - .5, BS.wx1 + .5, BS.wy1 + .5], R0 = BS_ROOM;
+  floorPlane(rx0 - 12, ry0 - 12, rx1 + 12, ry1 + 12, -.001, 3, g => { g.fillStyle = '#0f140f'; g.fillRect(rx0 - 12, ry0 - 12, rx1 - rx0 + 24, ry1 - ry0 + 24); });
+  const m = floorPlane(rx0, ry0, rx1, ry1, 0, 32, g => { const r = seeded(12), rect = (c, x0, y0, x1, y1) => { g.fillStyle = c; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
+    rect('#2c3826', rx0, ry0, rx1, ry1); const tuft = (n, x0, y0, x1, y1, cs) => { for (let i = 0; i < n; i++) { g.fillStyle = cs[(r() * cs.length) | 0]; g.fillRect(x0 + r() * (x1 - x0), y0 + r() * (y1 - y0), .06 + r() * .08, .1 + r() * .16); } };
+    tuft(5200, rx0, ry0, rx1, ry1, ['#36452d', '#24301f', '#3f4f31', '#4a5432']);
+    rect('#4b4434', BS.fx0, BS.fy0, BS.fx1, BS.fy1); for (let i = 0; i < 90; i++) { g.fillStyle = i % 3 ? 'rgba(58,66,40,.55)' : 'rgba(84,76,58,.5)'; g.beginPath(); g.ellipse(BS.fx0 + r() * 33, BS.fy0 + r() * 18.6, .4 + r() * 1.3, .3 + r() * .8, r() * 3, 0, 7); g.fill(); }   // trodden earth with grass patches
+    tuft(1100, BS.fx0, BS.fy0, BS.fx1, BS.fy1, ['#3f482c', '#57503d', '#39422a', '#5c5540']);
+    rect('#23272a', rx0, BS.road[0], rx1, BS.road[1]); rect('#3b3e38', rx0, BS.road[1], rx1, BS.road[1] + .25); rect('#3b3e38', rx0, BS.road[0] - .25, rx1, BS.road[0]); for (let x = rx0; x < rx1; x += 3) rect('rgba(200,180,90,.5)', x, (BS.road[0] + BS.road[1]) / 2 - .06, x + 1.5, (BS.road[0] + BS.road[1]) / 2 + .06);
+    rect('#5b5c55', BS.gate[0], BS.road[1], BS.gate[1], -.2); g.strokeStyle = 'rgba(30,32,30,.5)'; g.lineWidth = .04; for (let y = -12; y < 0; y += 2) { g.beginPath(); g.moveTo(BS.gate[0], y); g.lineTo(BS.gate[1], y); g.stroke(); }   // concrete drive: gate - parking - storage door
+    for (let k = 0; k < 9; k++) rect(k % 2 ? '#6a675b' : '#626055', 13.1 + (k % 2) * .08, -3.6 - k * .85, 14.3 + (k % 2) * .08, -3.0 - k * .85); for (let k = 0; k < 6; k++) rect(k % 2 ? '#6a675b' : '#626055', 14.6 + k * .85, -10.45 + (k % 2) * .06, 15.2 + k * .85, -9.3 + (k % 2) * .06);   // stepping stones to the drive
+    const [px0, px1, py0, py1] = BS.porch, plank = (x0, y0, x1, y1, cs, w, horiz) => { for (let k = 0, u = horiz ? y0 : x0, e = horiz ? y1 : x1; u < e - .001; u += w, k++) { const c = cs[(r() * cs.length) | 0]; horiz ? rect(c, x0, u, x1, Math.min(e, u + w)) : rect(c, u, y0, Math.min(e, u + w), y1); horiz ? rect('rgba(20,12,6,.55)', x0, u, x1, u + .025) : rect('rgba(20,12,6,.55)', u, y0, u + .025, y1); } };
+    plank(px0, py0, px1, py1, ['#5e4630', '#644b33', '#584029'], .16, 0); rect('#3a2a1c', px0, py0 - .08, px1, py0); rect('#74736a', px1, -1.5, BS.hx1 + .2, -.2);   // porch deck, concrete apron in front of the radio room and the storage
+    const tile = (o, a, b) => { for (let x = o.x0; x < o.x1 - .001; x += .5) for (let y = 0; y < 4; y += .5) rect((Math.round(x * 2) + Math.round(y * 2)) % 2 ? a : b, x, y, Math.min(o.x1, x + .5), y + .5); };
+    rect('#4a3a2a', -.2, -.2, 23.2, 4.2); for (const k of ['A', 'D', 'E']) plank(R0[k].x0, 0, R0[k].x1, 4, ['#6b4e34', '#654a31', '#71523a', '#5f4530'], .15, 1); tile(R0.B, '#6f807a', '#7f908a'); tile(R0.C, '#8a7f68', '#7a6f5a'); rect('#666860', R0.ST.x0, 0, R0.ST.x1, 4);
+    g.fillStyle = 'rgba(40,44,40,.35)'; for (let i = 0; i < 24; i++) { g.beginPath(); g.ellipse(r() * 23, r() * 4, .1 + r() * .35, .08 + r() * .2, 0, 0, 7); g.fill(); } });
+  if (SURF.mode() === 2) surfPixFloor(m.material.map); }
+// moving / breakable parts of the base: one merged mesh per fence piece (vertex colours), rebuilt when its damage step changes
+let BS_CHAIN = null;
+function bsFenceMesh(b) { const m = new PROPS3D.Mesh(), hz = b.x1 - b.x0 > b.y1 - b.y0, L0 = hz ? b.x1 - b.x0 : b.y1 - b.y0, k = clamp(b.hp / b.max, 0, 1), dead = b.hp <= 0, H = b.z1, r = seeded(b.seg * 7 + 3), at = (u, o) => hz ? [b.x0 + u, (b.y0 + b.y1) / 2 + o] : [(b.x0 + b.x1) / 2 + o, b.y0 + u];
+  const bx = (u0, u1, o0, o1, z0, z1, c) => { const p = at(u0, o0), q = at(u1, o1); m.box(Math.min(p[0], q[0]), Math.min(p[1], q[1]), z0, Math.max(p[0], q[0]), Math.max(p[1], q[1]), z1, c, { bottom: 1 }); }, wood = ['#9a7650', '#a98358', '#8c6a46', '#80603f'], g = new THREE.Group();
+  const post = b.lv === 3 ? '#808a87' : '#6e543a', ph = b.lv === 3 ? H + .25 : H + .08; for (const u of [0, L0]) bx(clamp(u - .05, -.05, L0), clamp(u + .05, 0, L0 + .05), -.05, .05, 0, ph, post);
+  if (dead) { for (let i = 0; i < 6; i++) { const u = r() * (L0 - .6), o = -.5 + r(); bx(u, u + .5 + r() * .5, o, o + .1, .01 + i * .012, .03 + i * .012, b.lv === 1 ? wood[i % 4] : b.lv === 2 ? '#8d9994' : '#808a87'); } }
+  else if (b.lv === 1) { const n = Math.round(L0 / .16), miss = Math.floor((1 - k) * n * .5); for (const z of [.25, H - .28]) bx(0, L0, .02, .05, z, z + .09, '#80603f');
+    for (let i = 0; i < n; i++) { if (miss && (i * 7 + b.seg) % n < miss) continue; const hh = H - .06 + r() * .1 - (k < .6 && r() < .4 ? .35 : 0); bx(i * L0 / n + .015, (i + 1) * L0 / n - .015, -.03, .02, .04, hh, wood[(r() * 4) | 0]); } }
+  else if (b.lv === 2) { const n = Math.round(L0 / .1); for (const z of [.2, H - .2]) bx(0, L0, .03, .07, z, z + .07, '#80603f'); for (let i = 0; i < n; i++) { const d = i % 2 ? .02 : 0, dent = k < .75 && Math.abs(i / n - .5) < .5 * (1 - k) ? .08 : 0; bx(i * L0 / n, (i + 1) * L0 / n, -.03 - d + dent, .02 - d + dent, .04, H - (dent ? .1 : 0), r() < .16 ? '#7a5236' : i % 2 ? '#8d9994' : '#a3afaa'); } }
+  else { bx(0, L0, -.02, .02, H - .05, H, '#808a87'); bx(0, L0, -.02, .02, .05, .1, '#808a87'); for (const z of [H + .08, H + .16, H + .24]) bx(0, L0, -.01, .01, z, z + .015, '#a8aeaa'); for (let i = 0; i < L0 / .25; i++) bx(i * .25, i * .25 + .04, -.03, .03, H + .06 + (i % 3) * .08, H + .11 + (i % 3) * .08, '#a8aeaa');
+    if (!BS_CHAIN) { const t = canvasTex(32, 32, (gg, w, h) => { gg.clearRect(0, 0, w, h); gg.strokeStyle = 'rgba(160,170,168,.85)'; for (let q = -w; q < w * 2; q += 8) { gg.beginPath(); gg.moveTo(q, 0); gg.lineTo(q + h, h); gg.stroke(); gg.beginPath(); gg.moveTo(q + h, 0); gg.lineTo(q, h); gg.stroke(); } }, 1); t.repeat.set(8, 7); BS_CHAIN = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .3, side: THREE.DoubleSide }); }
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(L0, H), BS_CHAIN); pl.rotation.x = Math.PI / 2; if (!hz) pl.rotation.y = Math.PI / 2; pl.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, H / 2); pl.castShadow = true; g.add(pl); }
+  if (b.gate && !dead) { for (let i = 0; i < 12; i++) bx(L0 * i / 12, L0 * (i + 1) / 12 + .03, -.05, -.02, .15 + (H - .35) * i / 12, .27 + (H - .35) * i / 12, '#b08a50'); bx(L0 / 2 - .12, L0 / 2 + .12, -.07, .07, H * .55, H * .55 + .12, '#b8a04a'); }   // cross bar + chain of the gate
+  g.add(facesMesh(m.f)); if (!dead && k < .5) g.rotation[hz ? 'x' : 'y'] = 0; return g; }
+function bsMesh(b) { const m = new PROPS3D.Mesh();
+  if (b.kind === 'fire') { const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, gr = new THREE.Group(); m.cyl(cx, cy, 0, .88, .3, '#7a4a30', 10); m.cyl(cx, cy, .86, .9, .25, '#1a120c', 10); for (const z of [.28, .58]) m.cyl(cx, cy, z, z + .03, .315, '#5c3826', 10, { bottom: 1 }); gr.add(facesMesh(m.f));
+    const fl = new THREE.Group(); for (const [w, h, z, c] of [[.34, .3, .15, 0xd8501a], [.24, .42, .24, 0xf0902a], [.13, .34, .24, 0xffd870]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, w, h), new THREE.MeshBasicMaterial({ color: c })); q.position.z = z; q.rotation.z = w * 9; fl.add(q); } fl.position.set(cx, cy, .82); gr.add(fl); LVL.flame = fl; return gr; }
+  if (b.kind === 'post') { m.box(b.x0, b.y0, 0, b.x1, b.y1, b.z1, '#80603f'); if (b.z1 > 3) { m.box(b.x0 - .12, b.y0 - .2, b.z1 - .12, b.x1 + .12, b.y0, b.z1 + .1, '#3b4144'); m.box(b.x0 - .08, b.y0 - .22, b.z1 - .08, b.x1 + .08, b.y0 - .2, b.z1 + .06, '#d8d0b0'); } }
+  if (b.kind === 'tower') { const { x0, x1, y0, y1, top: Z } = b, w = '#9a7650', d = '#80603f'; for (const x of [x0, x1 - .14]) for (const y of [y0, y1 - .14]) m.box(x, y, 0, x + .14, y + .14, Z + (b.lv > 1 ? 1.0 : .85), d);
+    for (let i = 0; i < 10; i++) m.box(x0 + .2 * i, y0, Z - .08, x0 + .2 * i + .185, y1, Z, i % 2 ? w : '#a98358', { bottom: 1 });
+    for (const z of [.6, 1.3]) { m.box(x0, y0 + .05, z, x1, y0 + .09, z + .1, w, { bottom: 1 }); m.box(x0, y1 - .09, z, x1, y1 - .05, z + .1, w, { bottom: 1 }); m.box(x1 - .09, y0, z, x1 - .05, y1, z + .1, w, { bottom: 1 }); }
+    const rail = b.lv > 1 ? .55 : .1; for (const [a0, b0, a1, b1] of [[x0, y0, x1, y0 + .05], [x0, y1 - .05, x1, y1], [x1 - .05, y0, x1, y1]]) { m.box(a0, b0, Z + .7, a1, b1, Z + .8, w, { bottom: 1 }); m.box(a0, b0, Z + .05, a1, b1, Z + .05 + rail, b.lv > 2 ? '#8d9994' : w, { bottom: 1 }); } }
+  if (b.kind === 'car') { const { x0, x1, y0, y1 } = b, c = '#6f8c9a', k = '#15181a'; m.cbox(x0, y0, .28, x1, y1, .85, .07, c, { bottom: 1 }); m.cbox(x0 + .14, y0 + 1.25, .85, x1 - .14, y1 - .35, 1.42, .12, c);   // small pickup-size hatchback, nose to the gate (PLACEHOLDER: no car in the prop lab yet)
+    for (const y of [y0 + .75, y1 - .75]) for (const x of [x0 - .02, x1 - .2]) { m.box(x, y - .3, .02, x + .22, y + .3, .62, k); m.box(x - .005, y - .13, .19, x + .225, y + .13, .45, '#a8aeaa', { bottom: 1 }); }
+    const G = '#1d2a30', e = .006; m.decal([[x0 + .28, y0 + 1.25 - e, .9], [x1 - .28, y0 + 1.25 - e, .9], [x1 - .28, y0 + 1.25 - e, 1.3], [x0 + .28, y0 + 1.25 - e, 1.3]], G, [0, -1, 0]); m.decal([[x0 + .28, y1 - .35 + e, .9], [x1 - .28, y1 - .35 + e, .9], [x1 - .28, y1 - .35 + e, 1.3], [x0 + .28, y1 - .35 + e, 1.3]], G, [0, 1, 0]);
+    for (const [x, n] of [[x0 + .14 - e, -1], [x1 - .14 + e, 1]]) for (const [a, d] of [[y0 + 1.42, y0 + 2.45], [y0 + 2.55, y1 - .52]]) m.decal([[x, a, .9], [x, d, .9], [x, d, 1.28], [x, a, 1.28]], G, [n, 0, 0]);
+    for (const x of [x0 + .12, x1 - .42]) { m.decal([[x, y0 - e, .55], [x + .3, y0 - e, .55], [x + .3, y0 - e, .72], [x, y0 - e, .72]], '#d8d4b8', [0, -1, 0]); m.decal([[x, y1 + e, .55], [x + .3, y1 + e, .55], [x + .3, y1 + e, .68], [x, y1 + e, .68]], '#8a2a22', [0, 1, 0]); } m.box(x0 + .1, y0 - .05, .3, x1 - .1, y0 + .02, .45, '#2b2f31', { bottom: 1 }); }
+  return facesMesh(m.f); }
+const bsRooms = () => Object.entries(BS_ROOM).map(([k, r]) => ({ n: k, x0: r.x0, x1: r.x1, y0: BS.hy0, y1: BS.hy1 }));
+function bsWhere(p) { for (const k in BS_ROOM) if (p.y > 0 && p.y < 4 && p.x > BS_ROOM[k].x0 && p.x < BS_ROOM[k].x1) { const s = k !== 'ST' && rdS(k); return 'ฐาน · ' + (k === 'ST' ? 'คลัง' : s && s.b ? BB[s.b].n : 'ห้องว่าง'); }
+  return p.onTop ? 'ฐาน · บนป้อมยาม' : !bsInYard(p.x, p.y) ? 'นอกรั้วฐาน' : p.y > BS.porch[2] && p.y < 0 && p.x < BS.porch[1] ? 'ฐาน · ชานบ้าน' : p.y > 4 ? 'ฐาน · หลังบ้าน' : 'ฐาน · ลานหน้าบ้าน'; }
+// ======================================================================
+// THE RAID. One raid = c.base.raid (strength, planned in the morning) + raidE (deadline, absolute hour). b.fight = 1 while the herd stands at the fence:
+// the fight has to be played (or left to the guards) before the player can sleep or leave (01 ค4: a reload brings you back to it).
+// ======================================================================
+const rdNow = () => CST.day * 24 + CST.hour;
+const rdLeft = () => CST.base.raid ? Math.max(0, (CST.base.raidE || rdNow() + 24) - rdNow()) : 0;
+const rdOut = () => { const m = Object.values(CST.members).filter(m => !m.away), t = rdS('T'), tw = t.st === 'a' && t.b === 'tower'; return { gr: m.filter(m => m.job === 'guard').slice(0, 3), tw: tw ? m.filter(m => m.job === 'r:T').slice(0, 2) : [] }; };
+function rdClock() { const c = CST, b = c && c.base; if (!b || !b.raid || b.fight || c.at === 'base' || RUN.raid) return; if (!b.raidE) b.raidE = rdNow() + 24;
+  if (rdNow() < b.raidE) return; const lines = []; bbRaid(lines); rdDead(lines); b.rlog = (b.rlog || []).concat(lines.map(l => 'ตอนคุณไม่อยู่: ' + l)); campLog(`วันที่ ${c.day}: ฐานถูกบุกตอนคุณไม่อยู่`); campSave();   // not home within a day: decided by the defence value (10 ข10)
+  const t = 'ไม่ได้กลับฐานภายในหนึ่งวัน ฝูงบุกฐานไปแล้ว กลับไปดูความเสียหาย'; if (RUN.on) say(t, 5); else campToast(t, 5); }
+function rdDead(lines) { const c = CST; for (const m of c.members) if (m.hp <= 0 && !m.dead) { m.dead = 1; lines.push(`${m.name} เสียชีวิต`); } c.members = c.members.filter(m => !m.dead); tkLoss(lines); }
+function rdHome(lines) { const b = CST.base; if (b.rlog) { lines.unshift(...b.rlog); delete b.rlog; } if (b.raid) b.fight = 1; }   // called when the player comes home
+function rdNight() { const c = CST, h = c.hour, add = h >= 21.5 ? Math.min(26 - h, 1.5) : h < 4 ? 1 : 23 - h + Math.random() * 2; campAdvance(Math.max(.5, add), true); c.base.fight = 1; if (c.hp <= 0) return campDie('ไม่ตื่นขึ้นมาอีก', 'ร่างกายที่หิวโหยและบาดเจ็บทนไม่ไหวในคืนนั้น'); campSave(); CP_TAB = 'home'; campShow('base'); rdOpen(1); }
+function rdGate() { if (!CST || !CST.base || !CST.base.fight || CST.at !== 'base') return false; rdOpen(); return true; }
+const rdTotal = () => CST.base.rdN || clamp(Math.round(4 + CST.base.raid * 1.5), 6, 26);
+function rdOpen(night) { const c = CST, b = c.base, W2 = rdOut(), lv = rdFenceLv(), pw = bbPower().cap > 0, am = Object.entries(c.store).filter(([id]) => /^ammo_round_/.test(id)).reduce((a, [, n]) => a + n, 0), all = W2.gr.concat(W2.tw);
+  document.querySelectorAll('#cp .rdW').forEach(n => n.remove()); const d = document.createElement('div'); d.className = 'rep rdW';
+  d.innerHTML = `<div class="box"><h2 style="margin:0 0 6px;color:#e07a6a">${night ? 'เสียงครางดังมาจากหน้ารั้ว คุณสะดุ้งตื่น' : 'ฝูงซอมบี้อยู่หน้ารั้วบ้านแล้ว'}</h2><ul>
+    <li>ฝูง ~${rdTotal()} ตัว เดินมาเป็น 3 ระลอก ส่วนใหญ่มาทางถนนหน้าบ้าน</li>
+    <li>${lv ? ['', 'รั้วไม้เตี้ย พวกมันเอื้อมมือข้ามมาได้', 'รั้วสังกะสี พวกมันเอื้อมไม่ถึงจนกว่าจะพัง', 'รั้วเหล็กเสริมลวด แข็งแรงที่สุด'][lv] : 'ไม่มีรั้ว พวกมันเดินเข้ามาได้เลย'} · ${rdS('T').b === 'tower' && rdS('T').st === 'a' ? 'มีป้อมยาม ปีนขึ้นไปยิงได้ (Space ที่บันไดลิง)' : 'ยังไม่มีป้อมยาม'}</li>
+    <li>${all.length ? 'เวรยามคืนนี้: ' + W2.gr.map(m => esc2(m.name)).concat(W2.tw.map(m => esc2(m.name) + ' (บนป้อม)')).join(', ') : 'ไม่มีใครอยู่เวรยาม คุณต้องสู้คนเดียว (ตั้งเวรที่แท็บผู้รอดชีวิต)'}</li>
+    <li>${pw ? 'มีไฟฟ้า: ไฟส่องลานเปิดอยู่' : 'ไม่มีไฟฟ้า: ลานบ้านมืด ใช้ไฟฉาย (T) หรือคบไฟ (Y)'}</li><li>ซ่อมรั้วที่ร้าวได้ระหว่างสู้ (E) ใช้ชิ้นส่วนในคลัง · เหลือ ${bbParts()} แต้ม</li></ul>
+    ${all.length && am ? `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="rdAm" style="width:22px;height:22px" ${b.noAm ? '' : 'checked'}>แจกกระสุนในคลังให้เวรยาม (มี ${am} นัด ใช้ไม่หมดได้คืน)</label>` : ''}
+    <p style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0"><button id="rdGo" class="r">ออกไปสู้</button><button id="rdPrep" class="g">จัดของก่อน</button><button id="rdAuto" class="g">หลบในบ้าน ให้เวรยามรับมือ (ป้องกัน ${bbNum(bbDefence())} ต่อ ${bbNum(b.raid)})</button></p></div>`;
+  $('cp').appendChild(d); const amv = () => { const k = $('rdAm'); b.noAm = k && !k.checked ? 1 : 0; };
+  $('rdGo').onclick = () => { amv(); d.remove(); rdStart(night); }; $('rdPrep').onclick = () => { amv(); campSave(); d.remove(); campBase(); };
+  $('rdAuto').onclick = () => { amv(); d.remove(); const lines = []; b.fight = 0; delete b.rdN; delete b.rdF; bbRaid(lines); rdDead(lines); campLog(`วันที่ ${c.day}: ${lines[0]}`); campSave(); campBase(); campReport('ฝูงซอมบี้บุกฐาน', lines); }; }
+const rdUrgBtn = () => CST.base.fight ? '<p><button class="r" id="rdGoB">ฝูงอยู่หน้ารั้ว: ไปที่ลานหน้าบ้าน</button></p>' : '';
+function rdStart(night) { const c = CST; if (!RI_ORIG) { RI_ORIG = Object.assign({}, RI); WEAP_ORIG = {}; for (const k in WEAP) WEAP_ORIG[k] = { name: WEAP[k].name, mag: WEAP[k].mag }; }
+  RD = { on: 1, night: !!night, map0: MAP_ID === 'base' ? 'wh' : MAP_ID, t: 0, guards: [], segs: [], q: [], wi: 0, wt: 7, n: rdTotal(), dead0: 0, lost: [], fixed: 0, used: {}, done: 0, doneT: 0, inT: 0, hitT: {}, kills: 0, total: rdTotal() };
+  RUN.on = 1; RUN.raid = 1; RUN.site = Object.assign({}, siteById('base'), { map: 'base', danger: 2, tier: 1, loot: 'grocery' }); MAP_ID = 'base'; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = isDay(c.hour); POWER = bbPower().cap > 0; syncLightUI();
+  campBuildRI(); campSave(); campHide(); reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('stingD', .8); }
+const RD_SIDE = { S: 'ถนนหน้าบ้าน', W: 'ทุ่งฝั่งซ้าย', E: 'ทุ่งฝั่งขวา', N: 'หลังบ้าน' };
+function rdReset() { const p = player, c = CST, W2 = rdOut(), post = [[16.4, -10.4], [4, -10.4], [25.6, -10.9]], tw = BS_YARD.T;
+  if (RD.night) { p.x = 13.75; p.y = -1.6; } else { p.x = 18.2; p.y = -7.5; } p.face = -Math.PI / 2; CAM.x = p.x; CAM.y = p.y; RD.guards = [];
+  if (c.base.rdAm) { for (const id in c.base.rdAm) c.store[id] = (c.store[id] || 0) + c.base.rdAm[id]; delete c.base.rdAm; }   // a reload in the middle of the fight: what the guards had not fired yet
+  const arm = m => { const g = { m, name: m.name, hp: m.hp, z: 0, lay: 0, face: -Math.PI / 2, stance: 'stand', aim: 0, aimLvl: 2, aimPitch: 0, recoil: 0, moving: 0, act: null, torchT: 0, batt: 1, flash: !POWER && !DAY, grab: null, dead: 0, weapon: 'bat', mag: 0, res: 0, cd: rnd(.2, 1), aimT: 0, scan: 0, sk: skPow(m, 'gun'), am: null };
+    if (!c.base.noAm) { const L2 = Object.keys(c.store).filter(id => /^ammo_round_/.test(id) && c.store[id] >= 3).sort((a, b) => c.store[b] - c.store[a]), id = L2[0]; if (id) { const n = Math.min(id === 'ammo_round_12ga' ? 8 : 14, c.store[id]); bbTake(id, n); g.am = id; g.weapon = id === 'ammo_round_12ga' ? 'shotgun' : 'pistol'; g.mag = Math.min(n, g.weapon === 'shotgun' ? 6 : 12); g.res = n - g.mag; g.n0 = n; } } return g; };
+  W2.gr.forEach((m, i) => { const g = arm(m); [g.x, g.y] = g.post = post[i]; RD.guards.push(g); });
+  W2.tw.forEach((m, i) => { const g = arm(m); g.tower = 1; g.z = 2.0; g.x = (tw.x0 + tw.x1) / 2 + (i ? .55 : -.55); g.y = tw.y0 + .55; RD.guards.push(g); });
+  const alt = ['W', 'E'][(Math.random() * 2) | 0], N = RD.n; RD.waves = [{ n: Math.round(N * .3), s: ['S'] }, { n: Math.round(N * .3), s: ['S', alt] }, { n: N - 2 * Math.round(N * .3), s: ['S', 'S', alt, 'N'] }].filter(w => w.n > 0);
+  if (c.base.rdF && c.base.rdF.length === RD.segs.length) { RD.segs.forEach((s, i) => { s.hp = Math.min(s.max, c.base.rdF[i]); if (s.hp <= 0) { s.hp = 0; s.solid = 0; } }); buildNav(); flowCache.clear(); }   // same reload: a broken fence stays broken
+  rdAmmoLeft(); campSave(); skSite(); say('ป้องกันบ้าน! ยิงจากในรั้ว อย่าให้พวกมันพังเข้ามาถึงคลัง', 5); }
+function rdWave() { const w = RD.waves[RD.wi++], day = CST.day; for (let i = 0; i < w.n; i++) { const r = Math.random(); RD.q.push({ t: i * rnd(1.2, 2.6), s: w.s[i % w.s.length], type: r < clamp(.06 + day * .008, 0, .2) ? 'fast' : r < .16 + day * .004 ? 'crawler' : 'walker' }); }
+  const L2 = [...new Set(w.s)].map(s => RD_SIDE[s]); say(`ระลอกที่ ${RD.wi}/${RD.waves.length}: เสียงมาจาก${L2.join(' และ ')}`, 4); sfx('stingD', .6); }
+function rdSpawn(q) { const p = { S: [rnd(3, 27), rnd(-18.4, -17.4)], W: [rnd(-11.4, -10.4), rnd(-10, 3)], E: [rnd(33.2, 34.4), rnd(-10, 3)], N: [rnd(1, 22), rnd(12, 13)] }[q.s];   // walks in from the dark edge of the scene, never out of thin air (07 ฉ5)
+  const z = addZ({ x: p[0], y: p[1], lay: 0, face: 0, type: q.type, state: 'investigate', goal: Math.random() < .35 ? 'store' : 'me' }); if (z) { z.tx = player.x; z.ty = player.y; z.tlay = 0; z.giveUp = 99; } }
+const rdAlive = () => zombies.reduce((a, z) => a + (z.state !== 'dead' ? 1 : 0), 0);
+function rdFenced(a, b) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < 1e-3) return false; for (const s of RD.segs) if (s.hp > 0 && s.lv >= 2) { const t = rayBox(a.x, a.y, dx / d, dy / d, s); if (t !== null && t < d) return true; } return false; }
+// ---------- zombies: who they go for. Returns null = the normal hunt for the player, 1 = busy, {x, y} = walk there ----------
+const RD_STORE = { x: 21.25, y: 1.4 };
+function rdZ(z, dt, dp, sees) { z.herd = null; z.giveUp = 99; z.rt = (z.rt || 0) - dt; if (z.gt && z.gt.dead) z.gt = null;
+  if (z.rt <= 0) { z.rt = .5; let bd = sees ? dp : 12, g = null; for (const o of RD.guards) { if (o.dead || o.tower) continue; const d = Math.hypot(o.x - z.x, o.y - z.y); if (d < bd && (d < 4 || los(0, z, o))) { bd = d; g = o; } } z.gt = g; }
+  if (z.gt) { const g = z.gt, d = Math.hypot(g.x - z.x, g.y - z.y); if (d < .92 && !rdFenced(z, g)) { z.state = 'gclaw'; z.t = 0; return 1; } if (z.state === 'hunt') z.lost = 0; return g; }
+  if (sees || z.state === 'hunt' && (z.lost || 0) < 3) return null; z.state = 'investigate';
+  if (z.goal === 'store' || bsInHouse(z.x, z.y) && z.x > 19.4) { const r = BS_ROOM.ST; if (z.x > r.x0 && z.x < r.x1 && z.y > 0 && z.y < 3.2 && Object.keys(CST.store).length) { rdEat(z, dt); return 1; } return RD_STORE; }
+  return player; }
+function rdEat(z, dt) { z.face = Math.atan2(3.4 - z.y, 20.5 - z.x); z.eat = (z.eat || 0) + dt; if (!RD.stMsg) { RD.stMsg = 1; say('พวกมันเข้าถึงคลังแล้ว! ไล่ออกไปก่อนของจะพังหมด', 4); sfx('stingF', .7); }
+  if (z.eat > 10) { z.eat = 0; const id = takeFrom(CST.store, () => Math.random() < .35) || takeFrom(CST.store, () => true); if (id) { RD.lost.push(id); sfx('clang', .5); say('ของในคลังเสียหาย: ' + itm(id).th, 2); } } }
+function rdClaw(z) { const g = z.gt; if (!g || g.dead) { z.state = 'investigate'; z.t = 0; return; } z.face = Math.atan2(g.y - z.y, g.x - z.x); if (z.t < .6) return; z.state = 'investigate'; z.t = 0;
+  if (Math.hypot(g.x - z.x, g.y - z.y) > 1.1) return; const k = skTr(g.m, 'clumsy') ? 1.2 : 1; g.hp -= rnd(6, 12) * k; g.hurt = 1; sfx('hurt', .35); for (let i = 0; i < 5; i++) blood.push({ x: g.x, y: g.y, z: 1.2, vx: rnd(-1, 1), vy: rnd(-1, 1), vz: rnd(0, 2), life: .6 });
+  if (g.hp <= 0) { g.dead = 1; g.aim = 0; g.act = null; say(`${g.name} ล้มลง!`, 3.5); sfx('stingF', .7); } }
+function rdBang(z, b) { b.hp--; RD.hitT[b.seg] = RD.t; sfx('doorBang', .7); if (b.hp > 0) return; b.hp = 0; b.solid = 0; sfx('kick', 1); fxSpawn('poof', (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, .2, { scale: 1.3 }); shake = Math.max(shake, 4); say(b.gate ? 'ประตูรั้วพัง!' : `รั้ว${{ S: 'ด้านหน้า', N: 'ด้านหลัง', W: 'ฝั่งซ้าย', E: 'ฝั่งขวา' }[b.side]}พัง!`, 3); buildNav(); flowCache.clear(); }
+// ---------- guards ----------
+function rdKill(z, g) { z.state = 'dead'; z.t = 0; z.downFace = z.downFace || Math.atan2(z.y - g.y, z.x - g.x); RD.kills++; if (player.grab === z) { player.grab = null; player.struggle = 0; } bleed(z, 26, true); sfx('skull', .5); decals.push({ x: z.x + Math.cos(z.downFace) * .6, y: z.y + Math.sin(z.downFace) * .6, z: 0, lay: 0, r: rnd(.3, .45) }); }
+function rdHit(z, g, n, head, stg = .65) { z.gdmg = (z.gdmg || 0) + n; bleed(z, 8); if (head || z.gdmg >= 3) return rdKill(z, g); sfx('hitFlesh', .4); if (z.state === 'grab') releaseGrab(); if (['down', 'rise', 'lie'].includes(z.state)) return; const a = Math.atan2(z.y - g.y, z.x - g.x); z.kb = [Math.cos(a) * .7, Math.sin(a) * .7]; z.slow = 2.5; if (z.type !== 'crawler' && Math.random() < stg) { z.state = 'stagger'; z.t = 0; } }
+const rdLit = z => DAY || lampLight(z.x, z.y) > .2 || bsFireOn() && Math.hypot(z.x - BS_FIRE[0], z.y - BS_FIRE[1]) < 6;
+function rdGuard(g, dt) { const G = WEAP[g.weapon].gun; if (g.desc > 0) { g.desc -= dt; g.z = Math.max(0, 2 * g.desc / 1.3); g.face = 0; g.aim = 0; return; } g.cd -= dt; g.recoil = Math.max(0, g.recoil - dt * 4); if (g.act) { g.act.t += dt; if (g.act.t >= g.act.dur) { if (g.act.name === 'reload') { const n = Math.min(g.res, g.weapon === 'shotgun' ? 6 : 12); g.mag = n; g.res -= n; } g.act = null; } } g.moving = 0; g.aimMove = 0;
+  if ((g.scan -= dt) <= 0) { g.scan = .3; let bs = 1e9; g.tz = null; for (const z of zombies) { if (z.state === 'dead') continue; const d = Math.hypot(z.x - g.x, z.y - g.y); if (d > 22) continue; const inY = bsInYard(z.x, z.y), rng = (g.tower ? 14 : 9) * (rdLit(z) || d < 7 ? 1 : .75), see = G && d < rng && los(0, g, z); const s = d + (see ? 0 : 12) - (inY ? 5 : 0) + (z.state === 'down' ? 3 : 0); if (s < bs) { bs = s; g.tz = z; g.see = see; g.inY = inY; } } }
+  const z = g.tz && g.tz.state !== 'dead' ? g.tz : null; if (!z) { g.aim = 0; g.aimT = 0; if (!g.tower) rdWalk(g, g.post[0], g.post[1], dt, .4); return; }
+  const dx = z.x - g.x, dy = z.y - g.y, d = Math.hypot(dx, dy), turn = a => { g.face += wrapA(a - g.face) * Math.min(1, dt * 8); };
+  if (g.tower && !G) rdDown(g);
+  if (!g.tower && d < 1.3 && !rdFenced(g, z)) { turn(Math.atan2(dy, dx)); g.aim = 0; if (g.cd <= 0 && !g.act) { g.cd = 1.8; const lie = ['down', 'lie', 'rise'].includes(z.state) || z.type === 'crawler'; g.act = { name: lie ? 'stomp' : G ? 'shove' : 'swing', t: 0, dur: .6 }; sfx(G ? 'shove' : 'batHit', .4); if (lie) rdKill(z, g); else rdHit(z, g, G ? .5 : 1.2, Math.random() < .1, G ? .7 : .4); } return; }
+  if (G && g.see && g.mag <= 0 && !g.act) { if (g.res > 0) { g.act = { name: 'reload', t: 0, dur: 2.2 }; g.aim = 0; } else { g.weapon = 'bat'; g.aim = 0; say(`${g.name}: กระสุนหมดแล้ว!${g.tower ? ' ลงไปช่วยข้างล่าง' : ''}`, 2.4); rdDown(g); } return; }
+  if (G && g.see && !g.act) { turn(Math.atan2(dy, dx)); g.aim = 1; const low = ['down', 'lie'].includes(z.state) || z.type === 'crawler', zh = low ? .3 : 1.45, dz = zh - (g.z + 1.4); g.aimPitch = Math.atan2(dz, d) * 57.3; let bl = 0; AIM_P.forEach((v, i) => { if (Math.abs(v - g.aimPitch) < Math.abs(AIM_P[bl] - g.aimPitch)) bl = i; }); g.aimLvl = bl; g.aimT += dt;
+    if (g.aimT > .7 && g.cd <= 0) { const sg = g.weapon === 'shotgun', hit = Math.random() < clamp(.5 + .25 * g.sk - Math.max(0, d - 4) * .025 + (g.tower ? .1 : 0) + (rdLit(z) ? .05 : -.05), .15, .95); g.cd = (sg ? 1.7 : 1.15) * rnd(.85, 1.25); g.mag--; g.recoil += .55;
+      const mz = g._m && g._m.muzzle || [g.x + Math.cos(g.face) * .6, g.y + Math.sin(g.face) * .6, g.z + 1.35], e = hit ? [z.x, z.y, zh] : [z.x + rnd(-.8, .8), z.y + rnd(-.8, .8), zh + rnd(-.5, .6)]; tracers.push({ a: mz, b: e, life: .07 }); fxSpawn(sg ? 'muzzle-shotgun' : 'muzzle-pistol', ...mz, { dir: [Math.cos(g.face), Math.sin(g.face), 0] });
+      sfx(g.weapon, clamp(.75 - Math.hypot(g.x - player.x, g.y - player.y) * .025, .15, .7)); if (hit) rdHit(z, g, sg ? 1.8 : 1.1, Math.random() < .28 + .2 * g.sk); } return; }
+  g.aim = 0; g.aimT = 0; if (g.tower) { turn(Math.atan2(dy, dx)); return; }
+  if (g.inY || G) { const tx = clamp(z.x, BS.fx0 + 1, BS.fx1 - 1), ty = clamp(z.y, BS.fy0 + 1.2, BS.fy1 - 1); if (g.inY || Math.hypot(z.x - g.x, z.y - g.y) < 20) return rdWalk(g, g.inY ? z.x : tx, g.inY ? z.y : ty, dt, G ? 3.5 : .9); }
+  else { const tx = clamp(z.x, BS.fx0 + .75, BS.fx1 - .75), ty = clamp(z.y, BS.fy0 + .75, BS.fy1 - .75); if (d < 9) return rdWalk(g, tx, ty, dt, .3); } rdWalk(g, g.post[0], g.post[1], dt, .4); }
+function rdDown(g) { if (!g.tower) return; const t = BS_YARD.T; g.tower = 0; g.desc = 1.3; g.x = t.x0 - .7; g.y = (t.y0 + t.y1) / 2 + rnd(-.4, .4); g.post = [g.x, g.y]; }   // nothing left to shoot with: down the ladder and fight on the ground
+function rdWalk(g, tx, ty, dt, stop) { const d0 = Math.hypot(tx - g.x, ty - g.y); if (d0 < stop || g.act) return; let gx = tx, gy = ty;
+  if (!walkClear(0, g, { x: tx, y: ty })) { const d = flow(0, tx, ty)[0], [cx, cy] = cellOf(g.x, g.y); let bv = d[cy * GW + cx]; if (bv < 0) bv = 1e9; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + ox, ny = cy + oy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue; const v = d[ny * GW + nx]; if (v >= 0 && v < bv) { bv = v; [gx, gy] = cellC(nx, ny); } } }
+  const a = Math.atan2(gy - g.y, gx - g.x), sp = d0 > 4 ? 2.3 : 1.3, ox = g.x, oy = g.y; g.face += wrapA(a - g.face) * Math.min(1, dt * 9); move(g, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); if (Math.hypot(g.x - ox, g.y - oy) > sp * dt * .3) g.moving = sp;
+  else { const b = blockedBy(g, g.x + Math.cos(a) * .3, g.y + Math.sin(a) * .3); if (b && b.kind === 'door' && !b.open) setDoor(b, 1); } }
+// ---------- E in the yard: mend the fence, go back inside when it is over ----------
+const rdSegD = (b, p) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
+function rdSegNear() { const p = player; if (p.onTop) return null; let best = null, bd = 1.0; for (const b of RD.segs) { if (b.hp > b.max * .92) continue; const d = rdSegD(b, p); if (d < bd) { bd = d; best = b; } } return best; }
+function rdUse() { const p = player; if (RD.done && campAtExit()) { rdFinish(); return true; } const b = rdSegNear(); if (!b) return false; const cost = b.hp > 0 ? 1 : 2;
+  if (bbParts() < cost) { say('ไม่มีชิ้นส่วนเหลือในคลังสำหรับซ่อมรั้ว', 2); return true; } if (b.hp <= 0 && zombies.some(z => z.state !== 'dead' && rdSegD(b, z) < .7)) { say('พวกมันยืนขวางช่องอยู่ ไล่ออกไปก่อน', 2); return true; }
+  p.stance = 'stand'; p.face = Math.atan2((b.y0 + b.y1) / 2 - p.y, (b.x0 + b.x1) / 2 - p.x); startAct('fix', 2.8 / (1 + .18 * skBest('carpentry')), { seg: b, cost }); sfx('craftH', .8); return true; }
+function rdFixed(a) { const b = a.seg; if (b.hp <= 0 && (zombies.concat(RD.guards, [player]).some(z => z.state !== 'dead' && rdSegD(b, z) < .22))) { say('มีอะไรขวางช่องรั้วอยู่', 1.6); return; } if (!bbPay(a.cost)) return; b.hp = Math.min(b.max, Math.round(b.hp + b.max * .5)); RD.fixed++; if (!b.solid) { b.solid = 1; buildNav(); flowCache.clear(); } sfx('craftH', .8); noise(player, 6); say(`ซ่อมรั้วแล้ว ${Math.round(b.hp / b.max * 100)}%`, 1.6); }
+// ---------- per frame ----------
+function rdTick(dt) { const c = CST, p = player; if (!c || p.dead) return; RD.t += dt; const h = dt * CAMP_TS / 3600; c.hour += h; if (c.hour >= 24) { c.hour -= 24; c.day++; } c.hunger = clamp(c.hunger - h * 3, 0, 100); c.thirst = clamp(c.thirst - h * 5, 0, 100); if (DAY !== isDay(c.hour)) { DAY = isDay(c.hour); syncLightUI(); }
+  for (const g of RD.guards) if (!g.dead) rdGuard(g, dt);
+  const n = rdAlive(); if (RD.wi < RD.waves.length) { RD.wt -= dt; if (RD.wi && !RD.q.length && n <= 1) RD.wt = Math.min(RD.wt, 6); if (RD.wt <= 0) { rdWave(); RD.wt = 80; } }
+  for (const q of RD.q) q.t -= dt; if (n < 12) { const i = RD.q.findIndex(q => q.t <= 0); if (i >= 0) rdSpawn(RD.q.splice(i, 1)[0]); }
+  if (zombies.some(z => z.state !== 'dead' && bsInHouse(z.x, z.y))) RD.inT += dt;
+  if (!RD.done && RD.wi >= RD.waves.length && !RD.q.length && !n) { RD.done = 1; sfx('qDone', .8); say('พวกมันหมดแล้ว! ซ่อมรั้วต่อได้ (E) หรือกลับเข้าบ้านทางแสงเขียว', 5); }
+  if (RD.done && (RD.doneT += dt) > 75 && !p.act) return rdFinish();
+  RUN.saveT -= dt; if (RUN.saveT <= 0) { RUN.saveT = 20; campSyncOut(); c.base.rdN = Math.max(1, rdRemain()); c.base.rdF = RD.segs.map(s => s.hp); for (const g of RD.guards) g.m.hp = clamp(Math.round(g.hp), 1, 100); rdAmmoLeft(); campSave(); } }
+function rdAmmoLeft() { const k = {}; for (const o of RD.guards) if (o.am) k[o.am] = (k[o.am] || 0) + o.mag + o.res; CST.base.rdAm = k; }
+const rdRemain = () => rdAlive() + RD.q.length + RD.waves.slice(RD.wi).reduce((a, w) => a + w.n, 0);
+const rdFencePc = () => RD.segs.length ? Math.round(RD.segs.reduce((a, b) => a + b.hp / b.max, 0) / RD.segs.length * 100) : 0;
+function rdObjective() { if (RD.done) return 'ปลอดภัยแล้ว · กลับเข้าบ้านทางแสงเขียว (E)'; if (player.hp < 30) return 'บาดเจ็บหนัก: ถอยเข้าบ้าน ปิดประตู พันแผล (B)'; const b = rdSegNear(); if (b && !player.act) return `ซ่อมรั้ว ${Math.round(b.hp / b.max * 100)}% (E) · ใช้ชิ้นส่วน ${b.hp > 0 ? 1 : 2} แต้ม`; return !RD.wi ? 'ฝูงกำลังมา: เลือกจุดยืนหลังรั้วหน้าบ้าน' : 'ป้องกันบ้าน: อย่าให้ถึงคลัง'; }
+const rdHudLine = () => `ระลอก ${RD.wi}/${RD.waves.length} · ซอมบี้เหลือ ${rdRemain()} · รั้ว ${RD.segs.length ? rdFencePc() + '%' : 'ไม่มี'} · ชิ้นส่วน ${bbParts()}${RD.lost.length ? ` · ของในคลังเสีย ${RD.lost.length}` : ''}`;
+function rdTarget() { if (RD.done) return [13.75, -.9]; let b = null; for (const s of RD.segs) if (RD.hitT[s.seg] > RD.t - 5 && (!b || s.hp / s.max < b.hp / b.max)) b = s; if (b && b.hp / b.max < .7) return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; const p = player, near = zombies.filter(z => z.state !== 'dead').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)), z = near.find(z => bsInHouse(z.x, z.y)) || (rdRemain() <= 3 ? near[0] : null); return z ? [z.x, z.y] : null; }
+function rdHud() { const T = performance.now() / 1000; g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '600 13px system-ui,"Noto Sans Thai",sans-serif';
+  for (const b of RD.segs) { if (!(RD.hitT[b.seg] > RD.t - 4) || b.hp <= 0) continue; const s = P((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.z1 + .25); if (s[0] < 0 || s[0] > W || s[1] < 0 || s[1] > H) continue; const k = b.hp / b.max; g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(s[0] - 27, s[1] - 4, 54, 8); g.fillStyle = k > .5 ? '#d8b45a' : '#e0584a'; g.fillRect(s[0] - 26, s[1] - 3, 52 * k, 6); }   // only pieces being torn at right now
+  for (const o of RD.guards) { const s = P(o.x, o.y, o.z + (o.dead ? .6 : 2.0)); if (s[0] < -40 || s[0] > W + 40 || s[1] < 40 || s[1] > H - 100) continue; const t = o.dead ? `${o.name} หมดสติ` : o.name, tw = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(s[0] - tw / 2 - 6, s[1] - 22, tw + 12, 19); g.fillStyle = o.dead ? '#e0584a' : '#bfe0c4'; g.fillText(t, s[0], s[1] - 20); if (!o.dead) { g.fillStyle = '#1a1a1a'; g.fillRect(s[0] - 24, s[1] - 2, 48, 5); g.fillStyle = o.hp > 40 ? '#6fcf8a' : '#e0584a'; g.fillRect(s[0] - 23, s[1] - 1, 46 * clamp(o.hp / 100, 0, 1), 3); } }
+  g.restore(); }
+// ---------- the morning after the fight ----------
+function rdOff() { RUN.raid = 0; RD.on = 0; const m = RD.map0 || 'wh'; if (MAP_ID === 'base') MAP_ID = m; }
+function rdFinish() { const c = CST, b = c.base, lines = []; running = false; campSyncOut(); const kp = game.kills, dn = RD.guards.filter(g => g.dead);
+  lines.push(`ต้านฝูงไว้ได้: คุณจัดการ ${kp} ตัว${RD.guards.length ? ` เวรยามจัดการ ${RD.kills} ตัว` : ''}`);
+  let shot = 0; for (const o of RD.guards) { if (o.am) { const l = o.mag + o.res; shot += o.n0 - l; if (l > 0) c.store[o.am] = (c.store[o.am] || 0) + l; } o.m.hp = clamp(Math.round(o.hp), 1, 100); o.m.morale = clamp(o.m.morale + 4, 0, 100); if (!o.dead && o.hurt) lines.push(`${o.name} บาดเจ็บ (พลังชีวิตเหลือ ${o.m.hp})`); }
+  if (shot) lines.push(`เวรยามใช้กระสุนไป ${shot} นัด`); for (const o of dn) { if (Math.random() < .35 - .06 * skBest('firstaid')) { o.m.hp = 0; lines.push(`${o.name} ทนพิษบาดแผลไม่ไหว`); } else { o.m.hp = 10; lines.push(`${o.name} หมดสติ แต่ช่วยกลับมาได้ (พลังชีวิตเหลือ 10)`); } }
+  const br = RD.segs.filter(s => s.hp <= 0).length; if (br) { const need = br * 2; if (bbPay(need)) lines.push(`รั้วพัง ${br} ช่วง ช่วยกันปะคืนแล้ว ใช้ชิ้นส่วน ${need} แต้ม`); else { const f = b.s.FN; if (f.st === 'a' && f.lv > 1) { f.lv--; lines.push(`รั้วพัง ${br} ช่วง ชิ้นส่วนไม่พอปะ รั้วลดลงหนึ่งระดับ`); } else if (f.st === 'a') { f.st = 'x'; f.was = f.lv; delete f.lv; lines.push(`รั้วพัง ${br} ช่วง ชิ้นส่วนไม่พอปะ ต้องซ่อมรั้วที่แท็บฐาน`); } } }
+  if (RD.lost.length) { const k = {}; for (const id of RD.lost) k[id] = (k[id] || 0) + 1; lines.push('ของในคลังเสียหาย: ' + Object.entries(k).map(([id, n]) => itm(id).th + (n > 1 ? ' x' + n : '')).join(', ')); } else lines.push('ของในคลังไม่เสียหายเลย');
+  if (RD.inT > 25 && Math.random() < .5) { const R2 = ['A', 'B', 'C', 'D', 'E'].filter(id => b.s[id].st === 'a' && b.s[id].b !== 'bed'); if (R2.length) { const id = R2[(Math.random() * R2.length) | 0], s = b.s[id]; bbFree(id); lines.push(`${BB[s.b].n}พังเสียหาย ต้องซ่อม`); s.st = 'x'; s.was = s.lv; delete s.lv; } }
+  const kids = c.members.filter(m => !m.away && !RD.guards.some(o => o.m === m)); if (RD.inT > 25 && kids.length && Math.random() < .5) { const m = kids[(Math.random() * kids.length) | 0]; m.hp -= 25; lines.push(`${m.name} บาดเจ็บตอนพวกมันเข้ามาในบ้าน (-25)`); }
+  for (const m of c.members) m.morale = clamp(m.morale + (dn.length ? 1 : 5), 0, 100); skRaid(lines); b.raid = 0; b.fight = 0; delete b.rdN; delete b.rdF; delete b.raidE; delete b.rdAm; rdDead(lines); c.stats.raids = (c.stats.raids || 0) + 1; campLog(`วันที่ ${c.day}: ป้องกันฐานจากฝูงซอมบี้ได้`);
+  c.inSite = 0; RUN.on = 0; RUN.site = null; rdOff(); campRestoreRI(); reset(); running = false; sfx('qDone', .6); campSave(); CP_TAB = 'home'; campShow('base'); campReport('ฝูงซอมบี้ถอยไปแล้ว', lines); }
+function rdTint(m, i) { const C2 = ['#b8a98c', '#8fa6b8', '#b89a8f', '#9db890', '#a99abf'], c = new THREE.Color(C2[i % 5]); m.inner.traverse(o => { if (!o.isMesh || /hair|head|face|eye|brow|body|skin/i.test(o.name + ' ' + [].concat(o.material).map(x => x.name).join(' '))) return; const cl = x => { const n = x.clone(); n.color.multiply(c); return n; }; o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); }); }
 
 reset(); requestAnimationFrame(frame);
 window.__headScreen = () => { const z = zombies.find(z => z.state !== 'dead'); if (!z) return null; const gj = zGeom(z); return [gj.head[0], gj.head[1]]; };
