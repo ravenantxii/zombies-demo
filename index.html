@@ -28,7 +28,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v35</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v36</h1>
 <div style="background:#2a2418;border:1px solid #c9a24a;border-radius:8px;padding:12px 16px;margin:8px 0 12px">
 <b style="font-size:19px;color:#f0d27a">ใหม่ v35: เกมเต็ม "เอาชีวิตรอดบนเกาะบุหลัน" + สถานที่ใหม่ให้สำรวจ (ทดลอง)</b>
 <p style="color:#d8ccb0">สร้างตัวละคร (เซฟอัตโนมัติ 1 ช่อง) → ฐาน: สร้างและอัปเกรดห้อง มอบคนประจำ คุยและแลกของกับเพื่อนร่วมฐาน คราฟต์/ซ่อมของ กิน ดื่ม นอน → แผนที่โลก เลือกที่หมาย 7 แห่ง → ฉากเดินทาง + อีเวนต์ระหว่างทาง → สถานที่ 3D ค้นของ สู้ ออกทางแสงเขียว → ไปต่อหรือกลับฐาน → อยู่ให้รอดนานที่สุด ตายแล้วตัวละครจบ</p>
@@ -4829,6 +4829,9 @@ function glassHit(w, bullet) { if (w.broken) return; w.hp -= bullet ? 1 : 1; w.c
     buildNav(); flowCache.clear(); } else sfx('winBang', .5); }
 // ---------- zombies (testroom 08_zombies behaviour on a 2D floor) + types (07 ก1 updated 2026-12-14) ----------
 function blockedBy(z, nx, ny) { const r = .2; for (const b of L[z.lay === 2 ? 0 : z.lay]) if (b.solid && nx + r > b.x0 && nx - r < b.x1 && ny + r > b.y0 && ny - r < b.y1) return b; return null; }
+// v36: caught on the leaf or the post of an open door: sidestep to the middle of the opening (they stood there for ever before)
+function doorEase(z, dt) { const d = DOORS.find(d => (d.open || d.broken) && d.c0 && Math.hypot((d.c0.x0 + d.c0.x1) / 2 - z.x, (d.c0.y0 + d.c0.y1) / 2 - z.y) < 1.5); if (!d) return false; const mx = (d.c0.x0 + d.c0.x1) / 2 - z.x, my = (d.c0.y0 + d.c0.y1) / 2 - z.y, s = d.ax === 'x' ? mx : my; if (Math.abs(s) < .03) return false;
+  const k = Math.sign(s) * Math.min(Math.abs(s), dt * .8); move(z, d.ax === 'x' ? k : 0, d.ax === 'x' ? 0 : k); return true; }
 function updateZombies(dt) { const p = player;
   if (ZOMBIES_ON && OPT.endless && !RUN.on && !p.dead) { game.endT -= dt; if (game.endT <= 0) { game.endT = (+OPT.endGap || 6) * rnd(.7, 1.3);   // v20 test setting (user 2026-12-15 "ซอมบี้ไม่จำกัดมาเรื่อยๆ"): they keep walking in from the far yard corners (never out of nowhere, 07 ฉ5), up to endMax alive
       if (zombies.filter(z => z.state !== 'dead').length < (+OPT.endMax || 12)) { const r = Math.random(); spawnOutside(r < .2 ? 'fast' : r < .3 ? 'crawler' : 'walker', true); } } }
@@ -4874,8 +4877,8 @@ function updateZombies(dt) { const p = player;
     }
     const dx = gx - z.x, dy = gy - z.y, dl = Math.hypot(dx, dy);
     if (dl > .05 && spd) { z.face = Math.atan2(dy, dx); const ox = z.x, oy = z.y; move(z, dx / dl * spd * dt, dy / dl * spd * dt); z.walk += dt * spd * 4.2;
-      if (Math.hypot(z.x - ox, z.y - oy) < spd * dt * .3 && z.state !== 'wander') {   // stuck: what is in the way?
-        const b = blockedBy(z, z.x + dx / dl * .3, z.y + dy / dl * .3); z.bang = (z.bang || 0) + dt;
+      if (Math.hypot(z.x - ox, z.y - oy) < spd * dt * (MAP_ID === 'base' ? .6 : .3) && z.state !== 'wander') {   // stuck: what is in the way?
+        const b = blockedBy(z, z.x + dx / dl * .3, z.y + dy / dl * .3); z.bang = (z.bang || 0) + dt; if (!b || !(b.kind === 'door' && !b.open)) doorEase(z, dt);
         if (b && z.bang > 1.2) { z.bang = 0;
           if (b.kind === 'door' && !b.open) { b.hp--; sfx('doorBang', .8); shake = Math.max(shake, 1.5); noise(z, 6); if (b.hp <= 0) { b.broken = 1; b.solid = 0; b.sight = 0; b.draw = 0; sfx('kick', 1); fxSpawn('poof', (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0, { scale: 1.2 }); say('ประตูพัง!'); buildNav(); flowCache.clear(); } }
           else if (b.kind === 'fence' && b.hp > 0) rdBang(z, b);
@@ -4884,7 +4887,7 @@ function updateZombies(dt) { const p = player;
               const ppd = Math.hypot(p.x - (w.x0 + w.x1) / 2, p.y - (w.y0 + w.y1) / 2);
               if (ppd < 1.0 && !p.grab && !z.grabCD) { z.state = 'claw'; z.t = 0; }   // the arm reaches in through the broken glass
               else { z.state = 'climbIn'; z.t = 0; z.win = w; const cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2; z.cx = w.ax === 'x' ? clamp(z.x, w.x0 + .2, w.x1 - .2) : cx + (z.x < cx ? .7 : -.7); z.cy = w.ax === 'x' ? cy + (z.y < cy ? .7 : -.7) : clamp(z.y, w.y0 + .2, w.y1 - .2); sfx('winBang', .7); } } } } }
-      else z.bang = 0; }
+      else z.bang = MAP_ID === 'base' ? Math.max(0, (z.bang || 0) - dt * .4) : 0; }   // v36: in a raid two push at one door side by side; sliding along it or being jostled aside must not start the banging over (they stood there for ever)
     // keep apart
     for (const o of zombies) if (o !== z && o.state !== 'dead' && o.lay === z.lay) { const ex = z.x - o.x, ey = z.y - o.y, e = Math.hypot(ex, ey); if (e < .45 && e > 1e-3) move(z, ex / e * (.45 - e) * .5, ey / e * (.45 - e) * .5); }
     z.groan -= dt; if (z.groan < 0) { z.groan = rnd(5, 11); const d = Math.hypot(z.x - p.x, z.y - p.y) + Math.abs(fz - fp) * 5; if (d < 12) sfx(z.type === 'crawler' ? 'crawler' : 'groan', .5 * (1 - d / 12)); }
@@ -5504,7 +5507,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies, RUN.raid ? RD.guards.concat(RD.caps || []) : []).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v35 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v36 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5663,7 +5666,7 @@ function syncLights() { const nb = nbP(), p = player, f = showFloor(p), wh = MAP
   // moon / sun: through the windows only (roof + walls cast shadows)
   const bs = MAP_ID === 'base', cx = nb ? nb.w / 2 : bs ? 11.5 : wh ? 9 : 2, cy = nb ? nb.d / 2 : bs ? -3 : wh ? 6 : 3.5; LI.moon.position.set(cx - 9, cy + 14, 16); LI.moon.target.position.set(cx, cy, 0); LI.moon.color.set(DAY ? 0xfff0d8 : 0xbcd0ff); LI.moon.intensity = (DAY ? LT.moonD : LT.moonN) + LI.lightning * 6;
   LI.yard.color.set(bs ? 0xff9a48 : 0xc8d2ff); LI.yard.angle = bs ? 1.3 : .9; LI.yard.distance = bs ? 11 : 12;
-  LI.yard.visible = wh; if (nb) { const y = nb.yardL; LI.yard.visible = true; LI.yard.position.set(y[0], y[1], 4.2); LI.yard.target.position.set(y[2], y[3], 0); LI.yard.intensity = night ? 7 : 0; }   // a street lamp at the way in
+  LI.yard.visible = wh; if (nb && !bs) { const y = nb.yardL; LI.yard.visible = true; LI.yard.position.set(y[0], y[1], 4.2); LI.yard.target.position.set(y[2], y[3], 0); LI.yard.intensity = night ? 7 : 0; }   // a street lamp at the way in
   else if (wh) { LI.yard.position.set(9, -3.2, 4.2); LI.yard.target.position.set(9, -1.5, 0); LI.yard.intensity = night ? 6 : 0; }
   else if (bs) { const on = bsFireOn(), fk = .85 + Math.sin(game.t * 11) * .08 + Math.sin(game.t * 27) * .07; LI.yard.visible = true; LI.yard.position.set(BS_FIRE[0], BS_FIRE[1], 3.6); LI.yard.target.position.set(BS_FIRE[0], BS_FIRE[1] - .01, 0); LI.yard.intensity = on ? 34 * fk : 0;
     if (LVL.flame) { LVL.flame.visible = on; if (on) LVL.flame.children.forEach((q, i) => { q.scale.set(.85 + .2 * Math.sin(game.t * (9 + i * 4)), .85 + .2 * Math.cos(game.t * (8 + i * 5)), .75 + .35 * Math.abs(Math.sin(game.t * (7 + i * 3)))); q.rotation.z = game.t * (1 + i); }); } }
@@ -6164,7 +6167,7 @@ function zbReset() { const p = player; p.stam = 1; p.wounds = []; p.inf = 0; p.i
 const zbTired = () => OPT.zStam && player ? clamp((.35 - player.stam) / .35, 0, 1) : 0;   // 0 fresh .. 1 spent
 function zbUse(n) { if (OPT.zStam && player) player.stam = Math.max(0, player.stam - n); }
 const zbArmHurt = () => OPT.zWound && player ? player.wounds.filter(w => w.type !== 'bru' && (w.part === 'armL' || w.part === 'armR')).length : 0;
-function zbSpeed(sp, run) { const p = player;
+function zbSpeed(sp, run) { const p = player; if (run && skOn() && SK.vis.kg > KG_STOP) return Math.min(sp, 1.4);   // v36: over 30 kg nobody runs (08 ค)
   if (OPT.zStam && run) { if ((keys.AltLeft || keys.AltRight) && p.stam > .08) sp = 4.3; else if (p.stam < .05) sp = 1.9; }   // Alt = sprint, spent = only a weak jog
   if (OPT.zWound) for (const w of p.wounds) if (w.type !== 'bru' && (w.part === 'legL' || w.part === 'legR')) sp *= w.band ? .93 : .82;   // leg wounds limp
   return sp; }
@@ -6744,7 +6747,7 @@ function runPack(list) { const grid = Array.from({ length: BAG_H }, () => Array(
       if (free) { for (let j = 0; j < it.h; j++) for (let i = 0; i < it.w; i++) grid[y + j][x + i] = 1; pl.push(Object.assign({ x, y }, it)); ok = 1; } }
     if (!ok) return null; }
   return pl; }
-function runAdd(id, n) { let k = n; while (k > 0 && !runPack(runStacks([id, k]))) k--; if (k > 0) rSet(id, rCount(id) + k); return k; }
+function runAdd(id, n) { let k = n; while (k > 0 && (!runPack(runStacks([id, k])) || !kgFits(id, k))) k--; if (k > 0) rSet(id, rCount(id) + k); return k; }
 const runHas = k => !RUN.on || !!RUN.has[k];
 // ---------- level additions (only in run mode) ----------
 function runBuildWH() { if (!RUN.on) return;
@@ -6805,13 +6808,14 @@ function runLoot(pr) { const p = player, got = [], left = []; if (!pr.counted) {
     if (RQ[it.id]) { RUN.q[it.id] = 1; got.push(RQ[it.id].th); RUN.st.found++;
       if (it.id === 'key') { sfx('keys'); sfx('qNew', .6); }
       if (it.id === 'med') { sfx('stingF', .8); runMedWave(); } continue; }
+    if (it.id.startsWith('w:') && !mvGrab(it.id.slice(2))) { left.push(it); continue; }   // v36: does not fit, stays where it is
     if (it.id.startsWith('w:')) { got.push(campTakeWeapon(it.id.slice(2))); RUN.st.found++; continue; }   // v27: a weapon goes to its slot (or the bag)
     if (it.id.startsWith('b:')) { got.push(bbSalvage(it.id.slice(2))); RUN.st.found++; continue; }   // v28: big building pieces go straight to the base (09 ก7)
     if (it.id === 'shotgun') { RUN.has.shotgun = 1; WEAP.shotgun.ammo = 2; RUN.prevAm.shotgun = 2; got.push('ลูกซอง (กด 2)'); RUN.st.found++; continue; }
     const n = runAdd(it.id, it.n); if (n > 0) { got.push(RI[it.id].th + (n > 1 ? ' x' + n : '')); RUN.st.found += n; } if (n < it.n) left.push({ id: it.id, n: it.n - n }); }
   pr.rl = left; sfx('pickup');
   if (left.length) { pr.search.done = 0; pr.search.prog = 1; }   // stays searchable (instant) until the rest is taken
-  say((got.length ? 'ค้นเจอ: ' + got.join(', ') : 'ว่างเปล่า') + (left.length ? ' · กระเป๋าเต็ม! ของเหลืออยู่ที่เดิม (I จัดกระเป๋า)' : '') + mgFound(pr), left.length ? 3.6 : 3); }
+  say((got.length ? 'ค้นเจอ: ' + got.join(', ') : 'ว่างเปล่า') + (left.length ? ` · ${mvWhy(left)}! ของเหลืออยู่ที่เดิม (I จัดกระเป๋า)` : '') + mgFound(pr), left.length ? 3.6 : 3); }
 function runMedWave() { say('ได้ยาแล้ว! มีเสียงอะไรเดินมาทางรั้ว... รีบออกทางประตูรั้วทิศใต้', 4); sfx('stingD', .8); shake = 3;
   for (let i = 0; i < 3; i++) spawnOutside(i === 0 ? 'fast' : 'walker', true); }
 // ---------- per frame ----------
@@ -6899,16 +6903,17 @@ function runRenderBag() { const p = player, wcond = w => w.cond !== undefined ? 
     <h3>ไอเทมเควส (ไม่กินที่กระเป๋า)</h3>
     ${Object.keys(RQ).filter(k => RUN.q[k]).map(k => `<div class="eq">${icoImg(RQ[k].ic)}<div>${RQ[k].th}</div></div>`).join('') || '<p style="font-size:13px">ยังไม่มี</p>'}`;
   const pl = runPack(runStacks()) || [];
-  $('rbR').innerHTML = `<h2>กระเป๋าเป้ ${BAG_W} x ${BAG_H} ช่อง</h2><div style="position:relative"><div class="grid" id="rbG">${'<div class="cell"></div>'.repeat(BAG_W * BAG_H)}</div></div>
-    <p style="font-size:13px;margin-top:10px">แตะ/คลิกของเพื่อใช้หรือทิ้ง · เต็มแล้วของที่ค้นเจอจะเหลืออยู่ที่เดิม (กลับไปกด E เก็บได้)</p>`;
+  $('rbR').innerHTML = `<h2>กระเป๋าเป้ ${BAG_W} x ${BAG_H} ช่อง</h2>${RUN.site ? kgBar(runBagNow()) + mvBagCar() : ''}<div style="position:relative"><div class="grid" id="rbG">${'<div class="cell"></div>'.repeat(BAG_W * BAG_H)}</div></div>
+    <p style="font-size:13px;margin-top:10px">แตะ/คลิกของเพื่อใช้หรือทิ้ง · เต็มแล้วของที่ค้นเจอจะเหลืออยู่ที่เดิม (กลับไปกด E เก็บได้)</p>`; if (RUN.site) mvBagHook();
   const G = $('rbG'), host = G.parentElement, c0 = G.children[0], cw = c0.offsetWidth, gap = 4;
   for (const it of pl) { const d = document.createElement('div'); d.className = 'it'; Object.assign(d.style, { left: it.x * (cw + gap) + 'px', top: it.y * (cw + gap) + 'px', width: it.w * cw + (it.w - 1) * gap + 'px', height: it.h * cw + (it.h - 1) * gap + 'px' });
     d.innerHTML = icoImg(RI[it.id].ic) + (RI[it.id].st > 1 ? `<b>${it.n}</b>` : ''); d.title = RI[it.id].th; d.onclick = ev => { ev.stopPropagation(); runPop(it, d, host); }; host.appendChild(d); } }
 function runPop(it, d, host) { host.querySelectorAll('.pop').forEach(n => n.remove()); const R = RI[it.id], pop = document.createElement('div'); pop.className = 'pop';
   pop.style.left = Math.min(d.offsetLeft, host.offsetWidth - 180) + 'px'; pop.style.top = d.offsetTop + d.offsetHeight + 4 + 'px';
-  pop.innerHTML = `<b>${R.th}</b> x${it.n}<br><span style="color:#b9b6ad">${R.info}</span><br>${R.use ? '<button id="rpU">ใช้</button>' : ''}<button id="rpD" class="g">ทิ้ง 1</button><button id="rpC" class="g">ปิด</button>`;
+  pop.innerHTML = `<b>${R.th}</b> x${it.n}<br><span style="color:#b9b6ad">${R.info}</span><br>${R.use ? '<button id="rpU">ใช้</button>' : ''}${RUN.site && mvCarHere() && campAtExit() ? '<button id="rpT">ใส่ท้ายรถ</button>' : ''}<button id="rpD" class="g">ทิ้ง 1</button><button id="rpC" class="g">ปิด</button>`;
   host.appendChild(pop);
   if (R.use) $('rpU').onclick = () => { if (R.set) { R.use(); runToggleBag(); return; } if (R.use()) rSet(it.id, rCount(it.id) - 1); runRenderBag(); };
+  if ($('rpT')) $('rpT').onclick = () => { mvStow([[it.id, it.n]]); runRenderBag(); };
   $('rpD').onclick = () => { rSet(it.id, Math.max(0, rCount(it.id) - 1)); say('ทิ้ง' + R.th, 1.2); runRenderBag(); };
   $('rpC').onclick = () => pop.remove(); }
 // start-card button + "again" restarts the run when the last round was a run
@@ -6963,7 +6968,7 @@ const SITES = [
   { id: 'shop_clinic', n: 'คลินิกท่าหลวง', dist: 'ท่าหลวง', x: 22, y: 37, map: 'clinic', trv: 'hosp', danger: 3, loot: 'clinic', tier: 3, tags: ['clinic'] },
   { id: 'shop_bay', n: 'บ้านชาวประมงอ่าวเหนือ', dist: 'อ่าวเหนือ', x: 43, y: 13.5, map: 'house', trv: 'bay', danger: 2, loot: 'fishing', tier: 2, tags: ['fishing_village', 'pier'] },
   { id: 'wh_air', n: 'โรงเก็บของสนามบินเก่า', dist: 'อ่าวเหนือ', x: 62.5, y: 13, map: 'wh', trv: 'bay', danger: 3, loot: 'military', tier: 3, tags: ['warehouse', 'airfield'] } ];
-const siteById = id => SITES.find(s => s.id === id) || QS_PL.find(s => s.id === id);
+const siteById = id => SITES.find(s => s.id === id) || QS_PL.find(s => s.id === id) || mvPlace(id);   // v36: the place the group lives in now answers as the base, a left base keeps its own pin
 const KM_PX = .0115;   // the map image is 1600 px wide; island ~18 km across (draft), roads 1.35 x straight line
 const siteKm = (a, b) => Math.round(Math.hypot((a.x - b.x) * 16, (a.y - b.y) * 11.95) * KM_PX * 1.35 * 10) / 10;
 const DANGER_TH = ['', 'ต่ำ', 'กลาง', 'สูง'];
@@ -6990,7 +6995,7 @@ function campSave() { if (!CST) return; CST.saved = Date.now(); try { localStora
 function campLoad(id) { try { const o = JSON.parse(localStorage.getItem('zc_char_' + id)); if (o) { CST = o; window.CAMP_SAVE_KEY = 'zc_char_' + id; campFix(); return true; } } catch (_) { } return false; }
 function campFix() { const c = CST; c.members = (c.members || []).map(m => Object.assign({ hp: 100, morale: 60, job: 'rest', days: 0 }, m)); c.bag = c.bag || {}; c.store = c.store || {}; c.log = c.log || [];
   c.stats = Object.assign({ kills: 0, trips: 0, searched: 0, found: 0, sites: 0 }, c.stats || {}); c.sites = c.sites || {}; c.mag = c.mag || {}; c.eq = c.eq || {}; c.thirst = c.thirst ?? 80; c.hunger = c.hunger ?? 80;
-  for (const k of Object.keys(c.bag)) if (!(c.bag[k] > 0)) delete c.bag[k]; bbFix(c); mgFix(c); qsFix(c); }
+  for (const k of Object.keys(c.bag)) if (!(c.bag[k] > 0)) delete c.bag[k]; mvFix(c); bbFix(c); mgFix(c); qsFix(c); }
 const NAMES2 = ['ต้น', 'มายา', 'ลีโอ', 'ฝน', 'ซาร่า', 'เคน', 'นิน่า', 'โอม', 'ฮาน่า', 'มาร์โก', 'จูน', 'อาลี', 'เบน', 'ยูกิ', 'ปราง', 'ดาเนียล', 'เอมี่', 'รามอน'];
 function campNew(name) { const id = Date.now().toString(36), nm = NAMES2.slice().sort(() => Math.random() - .5);
   CST = { v: 1, id, name: name || 'ผู้รอดชีวิต', day: 1, hour: 7, hp: 100, hunger: 80, thirst: 80, morale: 55, karma: 0, bitten: false, inf: 0, infT: 0, wounds: [], batt: .8,
@@ -7066,7 +7071,7 @@ function campHide() { $('cp').classList.add('hide'); }
 function campToast(t, s = 2.6) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('cp').appendChild(d); setTimeout(() => d.remove(), s * 1000); }
 const esc2 = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const icoQ = id => `<img src="${itm(id).icon || ''}" alt="">`;
-function campRender() { const v = CP_VIEW; document.querySelectorAll('#cp .pop').forEach(n => n.remove()); if (v === 'title') return campTitle(); if (v === 'base') return campBase(); if (v === 'map') return campMap(); if (v === 'dead') return campDeadView(); if (v === 'qw') return qwRender(); }
+function campRender() { const v = CP_VIEW; document.querySelectorAll('#cp .pop').forEach(n => n.remove()); if (v === 'title') return campTitle(); if (v === 'base') return campBase(); if (v === 'map') return campMap(); if (v === 'dead') return campDeadView(); if (v === 'qw') return qwRender(); if (v === 'mv') return mvWin(); if (v === 'trunk') return mvTrunkWin(); }
 // ---------- title: characters (alive = continue, dead = their run summary) ----------
 function campTitle() { const L = campList().slice().reverse();
   cpV().innerHTML = `<div class="ttl"><h1>เกาะบุหลัน</h1><div class="sub">ถ้าซอมบี้ระบาด คุณจะรอดได้นานแค่ไหน · เซฟอัตโนมัติ 1 ช่องต่อตัวละคร</div>
@@ -7074,14 +7079,14 @@ function campTitle() { const L = campList().slice().reverse();
     <button data-id="${c.id}" class="${c.dead ? 'g' : ''}">${c.dead ? 'ดูสรุป' : 'เล่นต่อ'}</button></div>`).join('') || '<div style="color:#8a857a">ยังไม่มีตัวละคร</div>'}</div>
   <p><input id="cpName" maxlength="16" placeholder="ชื่อตัวละครใหม่" style="font:inherit;padding:10px 12px;border-radius:7px;border:1px solid #555;background:#1b1d1f;color:#e6e0d2;min-height:44px;width:220px">
   <button id="cpNew">เริ่มตัวละครใหม่</button></p><p><button class="g" id="cpBack">กลับหน้าเดโม (โหมดทดสอบ)</button></p>
-  <p style="color:#8a857a;font-size:13px">ระบบเกมเต็ม v35 (ทดลอง): สถานที่ใหม่ 3 แบบ มินิมาร์ท คลินิก บ้านชาวประมง · กรรมมีผลกับคนรอบตัว + โจรบุกฐาน · เควสเรื่องยาว 3 เรื่อง + หน้าต่างเควส สถานะ โปรไฟล์ · มินิเกมไขกุญแจ ตู้เซฟ ตกปลา ทำอาหาร ซ่อม วิทยุ เย็บแผล · คุย + ความสัมพันธ์ + แลกของ · สกิล + หนังสือสกิล · สร้างฐาน + คราฟต์ · แผนที่โลก · ฉากเดินทาง + อีเวนต์ · สถานที่ 7 จุด · ผู้รอดชีวิต · กิน/ดื่ม/นอน · ตายแล้วเริ่มตัวใหม่</p><details class="crd"><summary>เครดิตโมเดล 3D</summary><div>${(document.querySelector('#card .crd div') || {}).innerHTML || ''}</div></details></div>`;
+  <p style="color:#8a857a;font-size:13px">ระบบเกมเต็ม v36 (ทดลอง): ย้ายฐาน เคลียร์อาคารแล้วยึด + น้ำหนักของ + ท้ายรถ · สถานที่ใหม่ 3 แบบ มินิมาร์ท คลินิก บ้านชาวประมง · กรรมมีผลกับคนรอบตัว + โจรบุกฐาน · เควสเรื่องยาว 3 เรื่อง + หน้าต่างเควส สถานะ โปรไฟล์ · มินิเกมไขกุญแจ ตู้เซฟ ตกปลา ทำอาหาร ซ่อม วิทยุ เย็บแผล · คุย + ความสัมพันธ์ + แลกของ · สกิล + หนังสือสกิล · สร้างฐาน + คราฟต์ · แผนที่โลก · ฉากเดินทาง + อีเวนต์ · สถานที่ 7 จุด · ผู้รอดชีวิต · กิน/ดื่ม/นอน · ตายแล้วเริ่มตัวใหม่</p><details class="crd"><summary>เครดิตโมเดล 3D</summary><div>${(document.querySelector('#card .crd div') || {}).innerHTML || ''}</div></details></div>`;
   cpV().querySelectorAll('.chr button').forEach(b => b.onclick = () => { if (!campLoad(b.dataset.id)) return; if (CST.dead) return campShow('dead'); campResume(); });
   $('cpNew').onclick = () => { campNew($('cpName').value.trim()); CP_TAB = 'home'; campShow('base'); campReport('เริ่มต้น', ['ฐานนี้คือบ้านพักริมทุ่ง มีเพื่อนสองคนรออยู่', 'คลังมีอาหารและน้ำเหลืออีกไม่กี่วัน: ออกไปหาของบนแผนที่', 'แท็บ "ฐาน": ซ่อมครัวหรือวิทยุที่เสียได้เลยด้วยชิ้นส่วนที่มี แล้วหาของมาสร้างห้องเพิ่ม', 'แท็บ "ผู้รอดชีวิต": กด "คุย" เพื่อให้เพื่อนมีความสุขและสนิทกันขึ้น คุยไม่เสียเวลา', 'เวลาเดินเฉพาะตอนอยู่ข้างนอก นอนที่ฐาน = ข้ามไปเช้าวันใหม่']); };
   $('cpBack').onclick = () => { campHide(); $('card').classList.remove('hide'); }; }
 function campResume() { const c = CST; if (c.at === 'base') { CP_TAB = 'home'; campShow('base'); rdGate(); } else { campShow('map'); campToast('กลับมาเล่นต่อ: คุณอยู่ที่ ' + (siteById(c.at) || {}).n); } }
 // ---------- base notebook ----------
 const baseFoodDays = () => { const c = CST, need = Math.max(1, c.members.length); let f = 0, w = 0; for (const [id, n] of Object.entries(c.store)) { if (isWater(id)) w += n * (id === 'food_water_gallon' ? 2.5 : 1); else if (itm(id).cat === 'food') f += n; } return [f / need, w / need]; };
-function campBase() { const c = CST; if (CP_TAB === 'talk') return tkWin(); if (CP_TAB === 'trade') return tkTradeWin(); if (CP_TAB === 'mini') { tkBook('mini', 'home'); return mgHub(); } const tabsL = [['home', 'ภาพรวม', '#6a5a2a'], ['base', 'ฐาน', '#8a4f2a'], ['craft', 'คราฟต์', '#2f6a68'], ['store', 'คลัง', '#3d5f86'], ['ppl', 'ผู้รอดชีวิต', '#4b6e4c'], ['skill', 'สกิล', '#9a6a1e'], ['log', 'บันทึก', '#7a4a66']];
+function campBase() { const c = CST; if (CP_TAB === 'talk') return tkWin(); if (CP_TAB === 'trade') return tkTradeWin(); if (CP_TAB === 'move') return mvWin(); if (CP_TAB === 'mini') { tkBook('mini', 'home'); return mgHub(); } const tabsL = [['home', 'ภาพรวม', '#6a5a2a'], ['base', 'ฐาน', '#8a4f2a'], ['craft', 'คราฟต์', '#2f6a68'], ['store', 'คลัง', '#3d5f86'], ['ppl', 'ผู้รอดชีวิต', '#4b6e4c'], ['skill', 'สกิล', '#9a6a1e'], ['log', 'บันทึก', '#7a4a66']];
   cpV().innerHTML = `<div class="nb"><div class="tabsT">${tabsL.map(([k, t, col]) => `<div class="tb ${CP_TAB === k ? 'on' : ''}" data-t="${k}" style="background:${col}">${t}${k === 'ppl' && tkBangs() ? '&nbsp;<em class="tkB">!</em>' : ''}</div>`).join('')}<div class="sp"></div>
     <div class="tb nav" id="cpGo" style="background:#a44a3a">แผนที่</div><div class="tb nav" id="cpMenu" style="background:#3a4246">เมนูหลัก</div></div><div class="pg" id="cpL"></div><div class="pg" id="cpR"></div></div>`;
   cpV().querySelectorAll('.tabsT .tb[data-t]').forEach(t => t.onclick = () => { CP_TAB = t.dataset.t; campBase(); });
@@ -7089,11 +7094,11 @@ function campBase() { const c = CST; if (CP_TAB === 'talk') return tkWin(); if (
   ({ home: campBaseHome, base: bbBase, craft: bbCraft, store: campBaseStore, ppl: bbPeople, skill: skWin, log: campBaseLog })[CP_TAB](); }
 const bar = (v, col) => `<div class="bar"><i style="width:${clamp(v, 0, 100)}%;background:${col}"></i></div>`;
 function campBaseHome() { kmCheck(); const c = CST, [fd, wd] = baseFoodDays(), urg = [];
-  if (c.hp < 35) urg.push('บาดเจ็บหนัก: พักผ่อน/กินยา'); if (c.hunger < 25) urg.push('หิวมาก: กินอาหาร'); if (c.thirst < 25) urg.push('กระหายน้ำมาก: ดื่มน้ำ');
+  if (c.hp < 35) urg.push('บาดเจ็บหนัก: พักผ่อน/กินยา'); if (c.hunger < 25) urg.push('หิวมาก: กินอาหาร'); if (c.members.length + 1 > mvCap()) urg.push(`คนเกินความจุของฐาน (${c.members.length + 1}/${mvCap()}): หาฐานใหญ่กว่า`); if (c.thirst < 25) urg.push('กระหายน้ำมาก: ดื่มน้ำ');
   if (c.inf) urg.push('รอยกัดเริ่มร้อน... ' + (c.infT / CAMP_INF_S > .5 ? 'ไข้ขึ้นสูง' : 'ไม่สบาย')); if (fd < 1 || wd < 1) urg.push('คลังจะหมดพรุ่งนี้: คนในฐานจะหิว');
   if (c.base.raid && bbLv('radio') >= 1) urg.push(bnIs() ? `วิทยุดักฟังได้: ${bnWarn()} (ป้องกันของเรา ${bbNum(bbDefence())})` : `วิทยุเตือน: ฝูงซอมบี้กำลังมาที่ฐาน (~${Math.round(c.base.raid)} · ป้องกันของเรา ${bbNum(bbDefence())})`); if (c.req) urg.push(`${c.req.by}ขอให้หา${c.req.th}มาเข้าคลัง`);
   if ((c.wounds || []).some(w => !w.band)) urg.push('มีแผลยังไม่พัน: พันได้ที่หน้า "สถานะ"'); if ((c.wounds || []).some(w => w.sep)) urg.push('แผลอักเสบ: ล้างแผลที่หน้า "สถานะ"');
-  $('cpL').innerHTML = `<h2>ตอนนี้ · วันที่ ${c.day} เวลา ${hhmm(c.hour)}</h2>${qsUrg()}${urg.map(u => `<div class="urg">${u}</div>`).join('')}${rdUrgBtn()}${bnCapBtn()}
+  $('cpL').innerHTML = `<h2>ตอนนี้ · วันที่ ${c.day} เวลา ${hhmm(c.hour)}</h2>${qsUrg()}${urg.map(u => `<div class="urg">${u}</div>`).join('')}${rdUrgBtn()}${mvUrgTrunk()}${bnCapBtn()}
     <div class="tiles"><div class="tile"><span>พลังชีวิต</span><b>${Math.round(c.hp)}</b>${bar(c.hp, '#b04a3a')}</div><div class="tile"><span>ความอิ่ม</span><b>${Math.round(c.hunger)}%</b>${bar(c.hunger, '#c9862a')}</div>
     <div class="tile"><span>น้ำ</span><b>${Math.round(c.thirst)}%</b>${bar(c.thirst, '#3a7ab0')}</div><div class="tile"><span>ผู้รอดชีวิต</span><b>${c.members.length + 1}</b><span>คน (รวมคุณ)</span></div>
     <div class="tile"><span>อาหารในคลัง</span><b>${fd.toFixed(1)}</b><span>วัน</span></div><div class="tile"><span>น้ำในคลัง</span><b>${wd.toFixed(1)}</b><span>วัน</span></div>
@@ -7110,9 +7115,11 @@ function campBaseHome() { kmCheck(); const c = CST, [fd, wd] = baseFoodDays(), u
     <div class="act" id="aCraft"><span class="ic">🧰</span>คราฟต์<small>ซ่อมและทำของจากชิ้นส่วน</small></div>
     <div class="act" id="aStore"><span class="ic">🎒</span>จัดกระเป๋า<small>คลัง ↔ กระเป๋า · อาวุธ</small></div>
     <div class="act" id="aPpl"><span class="ic">👥</span>ผู้รอดชีวิต<small>${tkBangs() ? `<b style="color:#a32a1c">${tkBangs()} คนอยากคุยกับคุณ</b>` : 'คุย · แลกของ · มอบงาน'}</small></div>
-    <div class="act wide" id="aMini"><span class="ic">🎣</span>ลงมือเอง<small>ตกปลา · ทำอาหาร · ซ่อม · วิทยุ</small></div></div>`;
+    <div class="act" id="aMini"><span class="ic">🎣</span>ลงมือเอง<small>ตกปลา · ทำอาหาร · ซ่อม · วิทยุ</small></div>
+    <div class="act" id="aMove"><span class="ic">🏠</span>ย้ายฐาน<small>${mvTile()}</small></div></div>`;
+  $('aMove').onclick = () => { MV.back = 'home'; CP_TAB = 'move'; sfx('page', .4); campBase(); };
   $('aMini').onclick = () => { CP_TAB = 'mini'; campBase(); }; qsHook(); if ($('qsGo')) $('qsGo').onclick = () => qsPlay(qsReady());
-  if ($('rdGoB')) $('rdGoB').onclick = () => rdOpen(); if ($('bnCap')) $('bnCap').onclick = bnJudge;
+  if ($('rdGoB')) $('rdGoB').onclick = () => rdOpen(); if ($('bnCap')) $('bnCap').onclick = bnJudge; if ($('mvUn')) $('mvUn').onclick = () => mvUnload();
   $('aMap').onclick = () => campShow('map'); $('aBase').onclick = () => { CP_TAB = 'base'; campBase(); }; $('aCraft').onclick = () => { CP_TAB = 'craft'; campBase(); }; $('aSleep').onclick = campSleep; $('aStore').onclick = () => { CP_TAB = 'store'; campBase(); }; $('aPpl').onclick = () => { CP_TAB = 'ppl'; campBase(); };
   $('aEat').onclick = () => hasFood && campConsume(false); $('aDrink').onclick = () => hasW && campConsume(true); }
 function campConsume(water) { const c = CST, src = [c.bag, c.store]; let pick = null, from = null;
@@ -7125,8 +7132,8 @@ function campBaseStore() { const c = CST, eqRow = (sl, th) => { const id = c.eq[
   const pl = campPack(c.bag) || [];
   $('cpL').innerHTML = `<h2>สิ่งที่พกไป</h2>${eqRow('melee', 'อาวุธประชิด (4)')}${eqRow('pistol', 'ปืนพก (1)')}${eqRow('long', 'ปืนยาว บนหลัง (2/3)')}
     <div class="eq"><img src="${RUN_ICON.tool_light_flashlight_small || ''}"><div><b>ไฟฉาย</b><br><small>ถ่าน ${Math.round(c.batt * 100)}%</small></div></div>
-    <h3>กระเป๋าเป้ ${BAG_W} x ${BAG_H} ช่อง (แตะของ = เอาออกไปคลัง)</h3><div class="bagG" id="cpBag" style="grid-template-columns:repeat(${BAG_W},1fr)">${'<div class="cell"></div>'.repeat(BAG_W * BAG_H)}</div>
-    <p><button class="g" id="cpAllOut">เอาของในกระเป๋าเข้าคลังทั้งหมด</button></p>`;
+    <h3>กระเป๋าเป้ ${BAG_W} x ${BAG_H} ช่อง (แตะของ = เอาออกไปคลัง)</h3>${kgBar(c.bag)}<div class="bagG" id="cpBag" style="grid-template-columns:repeat(${BAG_W},1fr)">${'<div class="cell"></div>'.repeat(BAG_W * BAG_H)}</div>
+    <p><button class="g" id="cpAllOut">เอาของในกระเป๋าเข้าคลังทั้งหมด</button></p>${mvStoreTrunk()}`; mvStoreHook();
   const G = $('cpBag'), cw = G.children[0].offsetWidth, gap = 4;
   for (const it of pl) { const d = document.createElement('div'); d.className = 'it'; Object.assign(d.style, { left: it.x * (cw + gap) + 'px', top: it.y * (cw + gap) + 'px', width: it.w * cw + (it.w - 1) * gap + 'px', height: it.h * cw + (it.h - 1) * gap + 'px' });
     d.innerHTML = icoQ(it.id) + (it.n > 1 ? `<b>${it.n}</b>` : ''); d.title = itm(it.id).th; d.onclick = e => campPop(e, it.id, 'bag'); G.appendChild(d); }
@@ -7137,12 +7144,12 @@ function campBaseStore() { const c = CST, eqRow = (sl, th) => { const id = c.eq[
   $('cpR').querySelectorAll('.ci').forEach(e => e.onclick = ev => campPop(ev, e.dataset.id, 'store')); }
 function campPop(ev, id, where, sl) { document.querySelectorAll('#cp .pop').forEach(n => n.remove()); const c = CST, it = itm(id), p = document.createElement('div'); p.className = 'pop';
   const n = where === 'store' ? c.store[id] : where === 'bag' ? c.bag[id] : 1, food = it.cat === 'food' || isWater(id), s = slotOf(id);
-  p.innerHTML = `<b>${esc2(it.th)}</b> ${where !== 'eq' ? 'x' + n : ''}<br><small style="color:#b9b6ad">${CAT_TH2[it.cat] || it.cat}${GUNS[id] ? ' · ใช้' + itm(GUNS[id].am).th : ''}${it.cat === 'book' ? (r => r ? r.no ? ' · ต้องมีคนที่อ่านเล่มก่อนหน้าแล้ว' : ' · อ่านได้: ' + esc2(r.who) : '')(bbReader(id)) : ''}</small><br>
+  p.innerHTML = `<b>${esc2(it.th)}</b> ${where !== 'eq' ? 'x' + n : ''}<br><small style="color:#b9b6ad">${CAT_TH2[it.cat] || it.cat}${GUNS[id] ? ' · ใช้' + itm(GUNS[id].am).th : ''} · ${kgTxt(itKg(id))}${it.cat === 'book' ? (r => r ? r.no ? ' · ต้องมีคนที่อ่านเล่มก่อนหน้าแล้ว' : ' · อ่านได้: ' + esc2(r.who) : '')(bbReader(id)) : ''}</small><br>
     ${where === 'store' ? `<button id="pp1">ใส่กระเป๋า 1</button>${n > 1 ? '<button id="ppA" class="g">ใส่ทั้งหมด</button>' : ''}${s ? '<button id="ppE">ถือ/ติดตั้ง</button>' : ''}` : ''}
     ${where === 'bag' ? `<button id="pp1">เข้าคลัง 1</button>${n > 1 ? '<button id="ppA" class="g">เข้าคลังทั้งหมด</button>' : ''}${s ? '<button id="ppE">ถือ/ติดตั้ง</button>' : ''}` : ''}
     ${where === 'eq' ? '<button id="ppU">ถอดเข้าคลัง</button>' : ''}${food && where !== 'eq' ? `<button id="ppF">${isWater(id) ? 'ดื่ม' : 'กิน'}</button>` : ''}${it.cat === 'book' && where !== 'eq' ? (r => !r || r.no ? '' : r.L.slice(0, 4).map((w, i) => `<button data-rd="${i}">${w === c.me ? 'คุณอ่าน' : esc2(w.name) + 'อ่าน'} (${skReadH(w)} ชม.)</button>`).join(''))(bbReader(id)) : ''}<button id="ppX" class="g">ปิด</button>`;
   $('cp').appendChild(p); const r = (ev.currentTarget || ev.target).getBoundingClientRect(); p.style.left = Math.min(r.left, innerWidth - 310) + 'px'; p.style.top = Math.min(r.bottom + 4, innerHeight - p.offsetHeight - 8) + 'px';
-  const mv = (from, to, k) => { k = Math.min(k, from[id] || 0); if (to === c.bag) { let ok = 0; for (let i = 0; i < k; i++) { const t = Object.assign({}, c.bag); t[id] = (t[id] || 0) + 1; if (!campPack(t)) break; c.bag = t; ok++; } if (ok < k) campToast('กระเป๋าเต็ม'); k = ok; } else to[id] = (to[id] || 0) + k;
+  const mv = (from, to, k) => { k = Math.min(k, from[id] || 0); if (to === c.bag) { let ok = 0, why = ''; for (let i = 0; i < k; i++) { const t = Object.assign({}, c.bag); t[id] = (t[id] || 0) + 1; if (!campFits(t)) { why = campPack(t) ? `กระเป๋ารับน้ำหนักได้ ${bagMax()} กก.` : 'กระเป๋าเต็ม'; break; } c.bag = t; ok++; } if (ok < k) campToast(why); k = ok; } else to[id] = (to[id] || 0) + k;
     from[id] -= k; if (!(from[id] > 0)) delete from[id]; };
   const done = () => { p.remove(); campSave(); campBase(); };
   if ($('pp1')) $('pp1').onclick = () => { where === 'store' ? mv(c.store, c.bag, 1) : mv(c.bag, c.store, 1); done(); };
@@ -7170,7 +7177,7 @@ function campSleep() { if (rdGate()) return; if (CST.base.raid) return rdNight()
   c.hour = 7; const hk = bbHealK(); if (c.hunger > 20 && c.thirst > 20) c.hp = Math.min(100, c.hp + Math.max(0, 20 + Math.max(0, bbLv('bed') - 1) * 10 + tkRest()) * hk); else lines.push('คุณนอนทั้งที่หิวและกระหาย ร่างกายทรุดลง');
   tkBandage(lines); mgNight(lines); c.wounds = (c.wounds || []).filter(w => !w.band || w.sep || Math.random() < .3); if ((c.wounds || []).some(w => !w.band)) { c.hp -= 10; lines.push('แผลที่ไม่ได้พันยังมีเลือดซึม (-10)'); }
   // members eat from storage (01 ค9: NPCs eat from the base stock)
-  bbNightBefore(lines); const ks = bbKitchenSave(); let saved = 0;
+  bbNightBefore(lines); mvMorning(lines); const ks = bbKitchenSave(); let saved = 0;
   let hungry = 0; for (const m of c.members) { if (m.away) continue; const f = ks && Math.random() < ks ? (saved++, 1) : takeFrom(c.store, id => itm(id).cat === 'food' && !isWater(id)), w = takeFrom(c.store, id => isWater(id));
     if (!f || !w) { hungry++; m.hp -= 15; m.morale -= 15; tkHungry(m); } else { mgAte(m, f); m.hp = Math.min(100, m.hp + (m.job === 'rest' ? 15 : 5) * hk); m.morale += m.job === 'rest' ? 4 : 0; } }
   if (saved) lines.push(`ครัวทำอาหารคุ้มขึ้น ประหยัดได้ ${saved} มื้อ`); if (hungry) lines.push(`${hungry} คนไม่มีอาหารหรือน้ำพอ: หิวโหย ขวัญตก`);
@@ -7182,7 +7189,7 @@ function campSleep() { if (rdGate()) return; if (CST.base.raid) return rdNight()
     else if (r < 1 - S.lost) { m.hp -= 30; lines.push(`${m.name} บาดเจ็บระหว่างหาของ (-30)`); }
     else { m.away = 2 + ((Math.random() * 2) | 0); lines.push(`${m.name} ออกไปหาของแล้วไม่กลับมา... อาจติดอยู่ข้างนอก`); } }
   for (const m of c.members) if (m.away && m.job === 'scav' && !lines.some(l => l.includes(m.name))) { m.away--; if (m.away <= 0) { if (Math.random() < .55) { m.away = 0; lines.push(`${m.name} กลับมาถึงฐานแล้ว! สภาพโทรมแต่ยังรอด`); m.hp = 40; } else { m.dead = 1; lines.push(`${m.name} ไม่ได้กลับมาอีกเลย`); } } }
-  bbNightAfter(lines); tkNight(lines);   // building work, comfort, raids (v28 base.js)
+  bbNightAfter(lines); tkNight(lines); mvNight(lines);   // building work, comfort, raids (v28 base.js)
   for (const m of c.members) if (m.hp <= 0 && !m.dead) { m.dead = 1; lines.push(`${m.name} เสียชีวิต`); }
   for (const m of c.members) if (!m.dead && m.morale < 10 && Math.random() < tkFlee(m)) { m.dead = 2; lines.push(`${m.name} เก็บของหนีไปตอนกลางคืน (ขวัญหมด)`); }
   c.members = c.members.filter(m => !m.dead); tkLoss(lines); c.members.forEach(m => { m.morale = clamp(m.morale, 0, 100); m.days++; });
@@ -7199,16 +7206,17 @@ function campReport(t, lines) { const d = document.createElement('div'); d.class
 // ---------- world map (08 จ: full page, the user's Koh Bulan image; destination picked here, 01 ค11) ----------
 function campMap() { const c = CST, here = siteById(c.at) || SITES[0], QP = qsPins();
   cpV().innerHTML = `<div class="map" id="cpMap" style="background-image:url(${CAMP_MAP_IMG})">${SITES.map(s => { const v = c.sites[s.id] || {};
-      return `<div class="pin ${s.base ? 'base' : ''} ${s.id === c.at ? 'here' : ''} ${v.n >= 3 ? 'done' : ''} ${s.id === QP.tid ? 'trk' : ''}" data-id="${s.id}" style="left:${s.x}%;top:${s.y}%"><div class="lb">${s.id === c.at ? '📍 ' : ''}${esc2(s.n)}${!s.base ? ' ' + '!'.repeat(s.danger) : ''}</div><div class="dt"></div></div>`; }).join('')}${QP.html}
+      return `<div class="pin ${s.base ? 'base' : ''} ${s.id === c.at ? 'here' : ''} ${v.n >= 3 ? 'done' : ''} ${s.id === QP.tid ? 'trk' : ''}" data-id="${s.id}" style="left:${s.x}%;top:${s.y}%"><div class="lb">${s.id === c.at ? '📍 ' : ''}${esc2(s.n)}${!s.base ? ' ' + '!'.repeat(s.danger) : ''}${mvPinTag(s)}</div><div class="dt"></div></div>`; }).join('')}${QP.html}${mvPins()}
     <div class="mapbar"><div class="info">วันที่ ${c.day} · ${hhmm(c.hour)} ${isDay(c.hour) ? 'กลางวัน' : 'กลางคืน'} · อิ่ม ${Math.round(c.hunger)}% · น้ำ ${Math.round(c.thirst)}% · พลังชีวิต ${Math.round(c.hp)} · อยู่ที่: ${esc2(here.n)}</div></div>${qsMapBar()}
-    <div class="mtab">${c.at === 'base' ? '<div class="tb" id="cpMB" style="background:#4b6e4c">กลับเข้าฐาน</div>' : ''}<div class="tb" data-qw="quest" style="background:#6b4a8a">เควส</div><div class="tb" data-qw="stat" style="background:#8e2a3a">สถานะ</div><div class="tb" data-qw="prof" style="background:#2f6a68">โปรไฟล์</div><div class="tb" id="cpMM" style="background:#3a4246">เมนูหลัก</div></div></div>`;
-  cpV().querySelectorAll('.pin').forEach(p => p.onclick = ev => campPinPop(ev, siteById(p.dataset.id)));
+    <div class="mtab"><div class="tb" id="cpMV" style="background:#8a4f2a">ฐานทั้งหมด</div>${c.at === 'base' ? '<div class="tb" id="cpMB" style="background:#4b6e4c">กลับเข้าฐาน</div>' : ''}<div class="tb" data-qw="quest" style="background:#6b4a8a">เควส</div><div class="tb" data-qw="stat" style="background:#8e2a3a">สถานะ</div><div class="tb" data-qw="prof" style="background:#2f6a68">โปรไฟล์</div><div class="tb" id="cpMM" style="background:#3a4246">เมนูหลัก</div></div></div>`;
+  $('cpMV').onclick = () => { MV.back = 'map'; campShow('mv'); };
+  cpV().querySelectorAll('.pin').forEach(p => p.onclick = ev => p.dataset.mv ? mvPinPop(p.dataset.mv) : campPinPop(ev, siteById(p.dataset.id)));
   if ($('cpMB')) $('cpMB').onclick = () => { CP_TAB = 'home'; campShow('base'); }; $('cpMM').onclick = () => { campSave(); campShow('title'); }; qsHook(); }
 function campPinPop(ev, s) { document.querySelectorAll('#cp .pop').forEach(n => n.remove()); const c = CST, here = siteById(c.at) || SITES[0], km = s.id === c.at ? 0 : siteKm(here, s), v = c.sites[s.id] || {};
   const walkH = km / 6, driveH = km / 54, fuelNeed = km / 60, canDrive = c.car.at === c.at && c.car.fuel >= fuelNeed && km > 0, p = document.createElement('div'); p.className = 'pop';
-  p.innerHTML = `<b>${esc2(s.n)}</b><br><small>${esc2(s.dist)}${s.base ? ' · ฐานของคุณ' : s.story ? ' · สถานที่ในเนื้อเรื่อง' : ` · อันตราย ${DANGER_TH[s.danger]} · ของที่มัก เจอ: ${LOOT_TH[s.loot]}`}${v.n ? ` · เคยมา ${v.n} ครั้ง (ของเหลือน้อยลง)` : ''}</small><br>
-    ${tkPin(s)}${qsPop(s)}${km ? `<small>ระยะ ${km} กม. · เดิน ${hhmm(walkH).replace(':', ' ชม. ')} นาที${canDrive ? ' · ขับรถ ' + Math.max(1, Math.round(driveH * 60)) + ' นาที (น้ำมัน ' + Math.round(fuelNeed * 100) + '%)' : ''}</small><br>` : ''}
-    ${km && !canDrive ? `<small>${c.car.at !== c.at ? 'รถจอดอยู่ที่ ' + esc2((siteById(c.car.at) || SITES[0]).n) : 'น้ำมันไม่พอขับไป'}</small><br>` : ''}${s.id === c.at && s.base ? '<button id="pgB">เข้าฐาน</button>' : ''}${qsPopB(s)}${s.id === c.at && !s.base && !s.story ? '<button id="pgR">กลับเข้าไปอีกครั้ง</button>' : ''}${s.id === c.at && s.tags.includes('pier') ? '<button id="pgF">ตกปลาที่ท่าเรือ</button>' : ''}
+  p.innerHTML = `<b>${esc2(s.n)}</b><br><small>${esc2(s.dist)}${s.base ? ' · ฐานของคุณ' : s.old ? ' · ฐานเก่าของเรา' : s.story ? ' · สถานที่ในเนื้อเรื่อง' : ` · อันตราย ${DANGER_TH[s.danger]} · ของที่มัก เจอ: ${LOOT_TH[s.loot]}`}${v.n ? ` · เคยมา ${v.n} ครั้ง (ของเหลือน้อยลง)` : ''}</small><br>
+    ${mvPop(s)}${tkPin(s)}${qsPop(s)}${km ? `<small>ระยะ ${km} กม. · เดิน ${hhmm(walkH).replace(':', ' ชม. ')} นาที${canDrive ? ' · ขับรถ ' + Math.max(1, Math.round(driveH * 60)) + ' นาที (น้ำมัน ' + Math.round(fuelNeed * 100) + '%)' : ''}</small><br>` : ''}
+    ${km && !canDrive ? `<small>${c.car.at !== c.at ? 'รถจอดอยู่ที่ ' + esc2((siteById(c.car.at) || SITES[0]).n) : 'น้ำมันไม่พอขับไป'}</small><br>` : ''}${s.id === c.at && s.base ? '<button id="pgB">เข้าฐาน</button>' : ''}${qsPopB(s)}${mvPopB(s)}${s.id === c.at && !s.base && !s.story ? '<button id="pgR">กลับเข้าไปอีกครั้ง</button>' : ''}${s.id === c.at && s.tags.includes('pier') ? '<button id="pgF">ตกปลาที่ท่าเรือ</button>' : ''}
     ${km ? '<button id="pgW">เดินเท้า</button>' : ''}${canDrive ? '<button id="pgD" class="g">ขับรถ</button>' : ''}<button id="pgX" class="g">ปิด</button>`;
   $('cp').appendChild(p); const r = ev.currentTarget.getBoundingClientRect(); p.style.left = Math.min(r.left, innerWidth - 310) + 'px'; p.style.top = Math.min(r.bottom + 4, innerHeight - p.offsetHeight - 8) + 'px';
   if ($('pgB')) $('pgB').onclick = () => { p.remove(); CP_TAB = 'home'; campShow('base'); };
@@ -7217,11 +7225,11 @@ function campPinPop(ev, s) { document.querySelectorAll('#cp .pop').forEach(n => 
   if ($('pgR')) $('pgR').onclick = () => { p.remove(); campEnterSite(s); };
   if ($('pgW')) $('pgW').onclick = () => { p.remove(); campTravel(s, 'walk', km); };
   if ($('pgD')) $('pgD').onclick = () => { p.remove(); c.car.fuel -= fuelNeed; c.car.at = s.id; campTravel(s, 'car', km); };
-  $('pgX').onclick = () => p.remove(); }
+  mvPopHook(p, s); $('pgX').onclick = () => p.remove(); }
 // ---------- travel scene (approved travel.html + events.js, rule 11 / 10 ก3) ----------
 let CP_TRV = null;
 function campTravel(s, mode, km) { const c = CST; c.stats.trips++; CP_TRV = { s, mode, km, h0: c.hour }; const bye = tkSendOff();
-  campAdvance(km / (mode === 'car' ? 54 : 6), false); if (mode !== 'car') { skGain('body', Math.min(18, km * 1.5)); const L0 = skLoad((campPack(c.bag) || []).reduce((a, s) => a + s.w * s.h, 0)); if (L0 > 0) skCount('back', km * 60); } c.trip = (c.trip || 0);
+  campAdvance(km / (mode === 'car' ? 54 : 6), false); if (mode !== 'car') { skGain('body', Math.min(18, km * 1.5)); const L0 = skLoad(bodyKg(c.bag)); if (L0 > 0) skCount('back', km * 60); } c.trip = (c.trip || 0);
   window.TRV = { dest: s.trv, mode: mode === 'car' ? 'car' : 'walk', tod: isDay(c.hour) ? (c.hour >= 16.5 ? 'dusk' : 'day') : 'night', name: s.n, km, dist: s.dist, tags: s.tags, qs: 1 };
   campSave(); CP_VIEW = 'travel'; $('cp').classList.remove('hide');
   cpV().innerHTML = `<div style="position:absolute;inset:0;background:#000"><iframe id="cpTrv" title="เดินทาง"></iframe><button class="g trvskip" id="cpSkip">ข้าม (Space)</button></div>`;
@@ -7231,13 +7239,15 @@ window.campTravelDone = function () { if (CP_VIEW !== 'travel' || !CP_TRV) retur
   try { const o = JSON.parse(localStorage.getItem(window.CAMP_SAVE_KEY)); if (o) { CST = o; campFix(); } } catch (_) { }   // events may have changed hp, bag, members (events.js saved them)
   if (CST.hp <= 0) return campDie('ตายระหว่างทาง', 'ถนนบนเกาะไม่เคยปลอดภัย');
   CST.at = T.s.id; campSave();
-  if (T.s.base) { campArriveBase(); return; } if (T.s.story) return qsArrive(T.s); const Lq = qsBagFit(); if (Lq.length) campLog(`วันที่ ${CST.day}: ${Lq[0]}`);
+  if (T.s.base) { campArriveBase(); return; } if (T.s.old) return mvOldArrive(); if (T.s.story) return qsArrive(T.s); const Lq = qsBagFit(); if (Lq.length) campLog(`วันที่ ${CST.day}: ${Lq[0]}`);
   campEnterSite(T.s); };
 function campArriveBase() { const c = CST, moved = []; for (const [id, n] of Object.entries(c.bag)) { const cat = itm(id).cat; if (['food', 'parts', 'fuel', 'value', 'book', 'pack', 'build', 'tool'].includes(cat) && !/battery/.test(id) || cat === 'melee' || cat === 'pistol' || cat === 'long') { c.store[id] = (c.store[id] || 0) + n; delete c.bag[id]; moved.push(itm(id).th + (n > 1 ? ' x' + n : '')); } }
-  const lines = []; if (moved.length) lines.push('ขนของเข้าคลัง: ' + moved.join(', ')); qsHome(lines);
+  const lines = []; if (moved.length) lines.push('ขนของเข้าคลัง: ' + moved.join(', ')); qsHome(lines); campHomeGoods(lines);
+  if (trN()) lines.push(`ท้ายรถมีของ ${bbNum(trKg())} กก. กด "ย้ายทั้งหมดเข้าคลัง" ที่หน้าภาพรวมหรือคลัง`); const newB = !!c.mvMsg; if (newB) { lines.unshift(...c.mvMsg); delete c.mvMsg; }
+  rdHome(lines); campSave(); CP_TAB = 'home'; campShow('base'); campReport(newB ? 'ถึงฐานใหม่แล้ว' : 'กลับถึงฐาน', lines.length ? lines : ['กลับมาถึงอย่างปลอดภัย']); rdGate(); }
+function campHomeGoods(lines) { const c = CST;   // what fresh goods in the storage set off: someone's request, the car's tank
   if (c.req && Object.keys(c.store).some(id => itm(id).cat === c.req.cat)) { const m = c.members.find(m => m.name === c.req.by); if (m) { m.morale = Math.min(100, m.morale + 20); lines.push(`${m.name} ดีใจที่คุณหา${c.req.th}มาได้ (ขวัญ +20 · ความสนิท +10)`); lines.push(...tkAdd(m, 10)); } c.karma = (c.karma || 0) + 1; c.req = null; }
-  for (const id of Object.keys(c.store)) if (itm(id).cat === 'fuel' && /gas_can|diesel_can/.test(id) && c.car.at === 'base' && c.car.fuel < (bbSlotOf('gen') ? .5 : .95)) { c.car.fuel = Math.min(1, c.car.fuel + .4 * c.store[id]); lines.push('เติมน้ำมันรถจาก' + itm(id).th + ' x' + c.store[id]); delete c.store[id]; }
-  rdHome(lines); campSave(); CP_TAB = 'home'; campShow('base'); campReport('กลับถึงฐาน', lines.length ? lines : ['กลับมาถึงอย่างปลอดภัย']); rdGate(); }
+  for (const id of Object.keys(c.store)) if (itm(id).cat === 'fuel' && /gas_can|diesel_can/.test(id) && c.car.at === 'base' && c.car.fuel < (bbSlotOf('gen') ? .5 : .95)) { c.car.fuel = Math.min(1, c.car.fuel + .4 * c.store[id]); lines.push('เติมน้ำมันรถจาก' + itm(id).th + ' x' + c.store[id]); delete c.store[id]; } }
 // ---------- entering a site = the 3D game with run.js in site mode ----------
 let RI_ORIG = null, WEAP_ORIG = null;
 function campRestoreRI() { BAG_W = 6; BAG_H = 3; WEAP.bat.dur = 1; if (!RI_ORIG) return; for (const k of Object.keys(RI)) delete RI[k]; Object.assign(RI, RI_ORIG); BAG_W = 6; BAG_H = 3;
@@ -7292,9 +7302,9 @@ function campExpReset() { const p = player, s = RUN.site, c = CST, wh = s.map ==
   const L2 = nb && !RUN.raid ? nbZs() : wh ? [{ x: 16.2, y: 10.4, face: Math.PI, type: 'walker' }, { x: 3.6, y: 10.6, face: 0, type: 'lying', state: 'lie' }, { x: 9.6, y: 5.9, face: 2.4, type: 'walker' }, { x: 6.5, y: 14.2, face: -Math.PI / 2, type: 'crawler', outside: 1 },
       { x: 20.4, y: 6.5, face: Math.PI, type: 'walker', outside: 1 }, { x: -2.5, y: 8.0, face: 0, type: 'walker', outside: 1 }, { x: 4.5, y: 2.5, face: 1, type: 'walker' }, { x: 15, y: 5, face: 3, type: d >= 3 ? 'fast' : 'walker' }]
     : [{ x: 1.6, y: 5.6, lay: 0, face: -1.2 }, { x: 1.2, y: 4.8, lay: 1, face: 0 }, { x: 2.4, y: 6.2, lay: 1, face: 2 }, { x: -2.4, y: 5.5, lay: 0, face: -Math.PI / 2, outside: 1 }, { x: -2.2, y: -1.5, lay: 0, face: 0, outside: 1 }, { x: 1.0, y: 2.6, lay: 0, face: 1, type: 'lying', state: 'lie' }];
-  L2.slice(0, Math.max(2, Math.round((nb ? nb.zk : wh ? 2.2 : 1.6) * d) - (vis > 1 ? 1 : 0))).forEach(addZ);
+  if (mvClrStart(s)) mvZs(L2, nb).forEach(addZ); else if (!mvOwned(s)) L2.slice(0, Math.max(2, Math.round((nb ? nb.zk : wh ? 2.2 : 1.6) * d) - (vis > 1 ? 1 : 0))).forEach(addZ);
   if (nb) [p.x, p.y, p.face] = nb.start; else if (wh) { p.x = 9; p.y = -3.0; p.face = Math.PI / 2; } else { p.x = 5.7; p.y = -1.45; p.face = Math.PI; }
-  CAM.x = p.x; CAM.y = p.y; skSite(); say(`${s.n} · ${isDay(c.hour) ? 'กลางวัน' : 'กลางคืน'} · ค้นของ (E) แล้วออกทางแสงเขียว (E)${tkSiteSay(s)}`, 4.5); }
+  CAM.x = p.x; CAM.y = p.y; skSite(); if (RUN.clr) say(`${s.n} · เคลียร์ซอมบี้ให้หมดเพื่อยึดเป็นฐาน · ถอยออกได้ที่แสงเขียว (E)`, 5); else say(`${s.n} · ${isDay(c.hour) ? 'กลางวัน' : 'กลางคืน'} · ค้นของ (E) แล้วออกทางแสงเขียว (E)${tkSiteSay(s)}`, 4.5); }
 function campSearch(all) { const s = RUN.site, c = CST, vis = (c.sites[s.id] || {}).n || 1, tab = LOOT[s.loot] || LOOT.grocery, T = (QDATA.rewards.tiers || {})[s.tier] || {}, tierPool = (T.supplies && T.supplies.pool) || [];
   const tot = tab.reduce((a, r) => a + r[3], 0), pick = () => { let r = Math.random() * tot; for (const row of tab) if ((r -= row[3]) < 0) return row; return tab[0]; };
   const emptyP = clamp((nbP() ? nbP().empty : .18) + (vis - 1) * .22, .18, .8);   // the more often you come back, the emptier it gets
@@ -7311,9 +7321,9 @@ function campTakeWeapon(id) { const c = CST, sl = slotOf(id); if (sl && !c.eq[sl
     sfx('pickup'); return itm(id).th + ' (ติดตัวแล้ว)'; }
   campDynRI(id); const n = runAdd(id, 1); return n ? itm(id).th + ' (ใส่กระเป๋า)' : itm(id).th + ' (กระเป๋าเต็ม ทิ้งไว้)'; }
 // exits (03 ก6): wh = the S yard fence gate (you came in there), shop = the E end of the sidewalk (the street goes on)
-const campExitZ = () => RUN.raid ? { a: [13.3, -.22], b: [14.2, -.22], n: [0, -1] } : nbP() ? nbExitZ() : RUN.site.map === 'wh' ? { a: [RUN_GATE.x0, RUN_GATE.y], b: [RUN_GATE.x1, RUN_GATE.y], n: [0, 1] } : { a: [6.85, -2.5], b: [6.85, -.4], n: [-1, 0] };
-function campAtExit() { const p = player, e = campExitZ(); if (RUN.raid) return !p.onTop && Math.hypot(p.x - 13.75, p.y + .3) < 1.5; if (nbP()) return nbAtExit(p); if (RUN.site.map === 'wh') return p.y < RUN_GATE.y + 1.6 && p.y > RUN_GATE.y - .2 && p.x > RUN_GATE.x0 - .3 && p.x < RUN_GATE.x1 + .3; return p.x > 6.0 && p.y < -.3 && p.y > -2.6 && showFloor(p) === 0; }
-function campTarget() { const c = CST; if (RUN.raid) return rdTarget(); if (c.hunger < 15 || c.thirst < 15 || player.hp < 30) { const e = campExitZ(); return [(e.a[0] + e.b[0]) / 2 + e.n[0] * .6, (e.a[1] + e.b[1]) / 2 + e.n[1] * .6]; } if (RUN.q.key && !RUN.keyUsed) return [RUN_OFFICE.x, RUN_OFFICE.y]; return null; }
+const campExitZ = () => RUN.raid ? BSX.exit : nbP() ? nbExitZ() : RUN.site.map === 'wh' ? { a: [RUN_GATE.x0, RUN_GATE.y], b: [RUN_GATE.x1, RUN_GATE.y], n: [0, 1] } : { a: [6.85, -2.5], b: [6.85, -.4], n: [-1, 0] };
+function campAtExit() { const p = player, e = campExitZ(); if (RUN.raid) return !p.onTop && Math.hypot(p.x - bsMid()[0], p.y - bsMid()[1]) < 1.5; if (nbP()) return nbAtExit(p); if (RUN.site.map === 'wh') return p.y < RUN_GATE.y + 1.6 && p.y > RUN_GATE.y - .2 && p.x > RUN_GATE.x0 - .3 && p.x < RUN_GATE.x1 + .3; return p.x > 6.0 && p.y < -.3 && p.y > -2.6 && showFloor(p) === 0; }
+function campTarget() { const c = CST; if (RUN.raid) return rdTarget(); if (c.hunger < 15 || c.thirst < 15 || player.hp < 30) { const e = campExitZ(); return [(e.a[0] + e.b[0]) / 2 + e.n[0] * .6, (e.a[1] + e.b[1]) / 2 + e.n[1] * .6]; } if (RUN.clr) { const t = mvClrTarget(); if (t) return t; } if (RUN.q.key && !RUN.keyUsed) return [RUN_OFFICE.x, RUN_OFFICE.y]; return null; }
 function campGlow(T) { if (RUN.raid && !RD.done) return; const e = campExitZ(), k = .55 + .45 * Math.sin(T * 5), [ax, ay] = e.a, [bx, by] = e.b, [nx, ny] = e.n;
   g.save(); g.globalAlpha = .18 + .14 * k; g.fillStyle = '#5ee87a'; const q = [P(ax, ay, .02), P(bx, by, .02), P(bx + nx * .9, by + ny * .9, .02), P(ax + nx * .9, ay + ny * .9, .02)];
   g.beginPath(); q.forEach((s, i) => i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1])); g.closePath(); g.fill();
@@ -7322,14 +7332,14 @@ function campGlow(T) { if (RUN.raid && !RD.done) return; const e = campExitZ(), 
   for (let i = 0; i < 9; i++) { const ph = (T * .5 + i * .37) % 1, f = (i * .618) % 1, s = P(ax + (bx - ax) * f + nx * .3, ay + (by - ay) * f + ny * .3, ph * 1.8); g.globalAlpha = (1 - ph) * .9; g.fillStyle = '#b8ffc4'; g.fillRect(s[0] - 1.5, s[1] - 1.5, 3, 3); }
   g.restore(); }
 function campObjective() { const c = CST; if (RUN.raid) return rdObjective(); if (c.hunger < 15) return 'หิวมาก: กินอะไรสักอย่าง (I กระเป๋า) หรือกลับฐาน'; if (c.thirst < 15) return 'กระหายน้ำมาก: ดื่มน้ำ (I กระเป๋า) หรือกลับฐาน';
-  if (player.hp < 30) return 'บาดเจ็บหนัก: ถอยออกทางแสงเขียว (E)'; return qsSiteLine() + 'ค้นของ (E) · พร้อมแล้วออกทางแสงเขียว (E)'; }
+  if (player.hp < 30) return 'บาดเจ็บหนัก: ถอยออกทางแสงเขียว (E)'; if (RUN.clr) return mvClrLine(); if (mvCarHere() && campAtExit()) return 'E ออก · I เปิดกระเป๋า: เอาของใส่ท้ายรถได้'; return qsSiteLine() + 'ค้นของ (E) · พร้อมแล้วออกทางแสงเขียว (E)'; }
 function campHudLine() { const c = CST; if (RUN.raid) return rdHudLine(); return (c.base.raid && bbLv('radio') ? `${bnIs() ? 'โจร' : 'ฝูง'}กำลังไปที่ฐาน: กลับภายใน ${Math.ceil(rdLeft())} ชม. · ` : '') + `วันที่ ${c.day} ${hhmm(c.hour)} · อิ่ม ${Math.round(c.hunger)}% · น้ำ ${Math.round(c.thirst)}% · ค้นแล้ว ${RUN.st.searched}/${RUN.st.boxes} · I กระเป๋า`; }
 function campTick(dt) { const c = CST, p = player; if (!c || p.dead) return; const h = dt * CAMP_TS / 3600; const wasDay = isDay(c.hour);
   c.hour += h; if (c.hour >= 24) { c.hour -= 24; c.day++; } c.hunger = clamp(c.hunger - h * 3, 0, 100); c.thirst = clamp(c.thirst - h * 5, 0, 100);
   if (c.hunger <= 0 || c.thirst <= 0) { p.hp -= h * 6; if (!RUN._starveMsg || RUN.t - RUN._starveMsg > 30) { RUN._starveMsg = RUN.t; say(c.hunger <= 0 ? 'หิวจนหน้ามืด...' : 'คอแห้งจนตาลาย...', 2); } if (p.hp <= 0) die(c.hunger <= 0 ? 'อดอาหาร' : 'ขาดน้ำ', 'ร่างกายทนไม่ไหวอีกต่อไป'); }
   if (wasDay !== isDay(c.hour)) { DAY = isDay(c.hour); syncLightUI(); say(DAY ? 'ฟ้าเริ่มสว่าง' : 'มืดแล้ว... ซอมบี้จะออกมามากขึ้น', 3); }
   rdClock(); for (const d of DOORS) if (d.runKey && !d.locked) RUN.keyUsed = 1;
-  RUN.spT -= dt; if (RUN.spT <= 0) { const s = RUN.site, d = s.danger + (DAY ? 0 : 1); RUN.spT = clamp(85 - d * 12 - RUN.t / 12, 25, 85) * rnd(.8, 1.2);
+  mvClrTick(dt); RUN.spT -= dt; if (RUN.spT <= 0 && !RUN.clr && !mvOwned(RUN.site)) { const s = RUN.site, d = s.danger + (DAY ? 0 : 1); RUN.spT = clamp(85 - d * 12 - RUN.t / 12, 25, 85) * rnd(.8, 1.2);
     const alive = zombies.filter(z => z.state !== 'dead').length; if (alive < 3 + d * 2) spawnOutside(Math.random() < .08 * d ? 'fast' : 'walker', Math.random() < .3); }
   RUN.saveT -= dt; if (RUN.saveT <= 0) { RUN.saveT = 20; campSyncOut(); campSave(); } }
 function campSyncOut() { const c = CST, p = player; tkTipsOut(); c.hp = Math.max(0, p.hp); c.batt = p.batt; c.inf = p.inf ? 1 : 0; c.infT = p.infT || 0; c.wounds = (p.wounds || []).map(w => ({ part: w.part, type: w.type, band: w.band ? 1 : 0, inf: w.inf ? 1 : 0, sep: w.sep ? 1 : 0, bleed: 0 }));
@@ -7337,8 +7347,8 @@ function campSyncOut() { const c = CST, p = player; tkTipsOut(); c.hp = Math.max
   for (const sl of ['pistol', 'long']) { const id = c.eq[sl]; if (id && GUNS[id]) { c.mag[id] = WEAP[GUNS[id].k].ammo; c.cond[id] = WEAP[GUNS[id].k].cond ?? 1; } }
   const bag = {}; for (const id of Object.keys(RI)) { const n = rCount(id); if (n > 0) bag[id] = n; } c.bag = bag;
   const k = game.kills - (RUN.st.kills0 || 0); c.stats.kills += k; RUN.st.kills0 = game.kills; c.stats.searched += RUN.st.searched - (RUN.st.sv0 || 0); RUN.st.sv0 = RUN.st.searched; c.stats.found += RUN.st.found - (RUN.st.fd0 || 0); RUN.st.fd0 = RUN.st.found; }
-function campLeave() { const c = CST; campSyncOut(); c.inSite = 0; running = false; RUN.on = 0; const s = RUN.site; RUN.site = null; campRestoreRI(); sfx('qDone', .6);
-  campLog(`วันที่ ${c.day}: ออกจาก${s.n}`); campSave(); campShow('map'); campToast('ออกจาก' + s.n + ' · เลือกที่หมายต่อไป หรือกลับฐาน', 3.5); }
+function campLeave() { const c = CST, clr = mvClrLeave(); campSyncOut(); c.inSite = 0; running = false; RUN.on = 0; const s = RUN.site; RUN.site = null; campRestoreRI(); sfx('qDone', .6);
+  campLog(`วันที่ ${c.day}: ออกจาก${s.n}`); campSave(); campShow('map'); campToast('ออกจาก' + s.n + ' · เลือกที่หมายต่อไป หรือกลับฐาน', 3.5); if (clr) mvAsk(clr); }
 // ---------- death (01 ค5: short beat of what happened, then the run stats) ----------
 function campShowEnd(e) { const c = CST; campSyncOut(); RUN.on = 0; RUN.site = null; if (RUN.raid) { rdOff(); reset(); running = false; } campRestoreRI(); campDie(e.title || 'ตาย', e.turned ? 'เชื้อทำงานเร็วกว่าที่คิด... อีกไม่นานคุณจะลุกขึ้นมาเดินอีกครั้ง แต่ไม่ใช่ในฐานะคน' : (e.why || 'ซอมบี้รุมกินคุณในความมืด เพื่อนในฐานรอคุณกลับไปอีกหลายคืน'), e.turned); }
 function campDie(title, why, turned) { const c = CST; c.dead = { title, why, turned: turned ? 1 : 0, day: c.day, hour: c.hour, at: c.at }; c.hp = 0; campLog(`วันที่ ${c.day}: ${title}`); campSave(); campShow('dead'); }
@@ -7351,7 +7361,7 @@ function campDeadView() { const c = CST, s = c.stats, d = c.dead || {};
     <p><button id="cpDN">เริ่มตัวละครใหม่</button> <button class="g" id="cpDT">หน้าแรก</button></p></div>`;
   $('cpDN').onclick = () => campShow('title'); $('cpDT').onclick = () => campShow('title'); }
 // ---------- start card button ----------
-(function () { const b = document.createElement('button'); b.id = 'campGo'; b.textContent = '▶ เอาชีวิตรอด (เกมเต็ม v35)'; b.style.cssText = 'background:#c9a24a;color:#1a1408;font-size:18px;margin:0 8px 8px 0';
+(function () { const b = document.createElement('button'); b.id = 'campGo'; b.textContent = '▶ เอาชีวิตรอด (เกมเต็ม v36)'; b.style.cssText = 'background:#c9a24a;color:#1a1408;font-size:18px;margin:0 8px 8px 0';
   $('campSlot').appendChild(b); b.onclick = () => { ensureAudio(); campShow('title'); }; })();
 // a reload while inside a site: no route cheating (01 ค4): 'เล่นต่อ' puts you on the map at that site with the last autosave (every 20 s)
 
@@ -7396,7 +7406,7 @@ const BB = {
 const BB_SK = { firstaid: 'แพทย์', cooking: 'ทำอาหาร', farming: 'ปลูกผัก', repair: 'ช่างซ่อม', electric: 'ช่างไฟและน้ำ', chem: 'เคมี', radio: 'วิทยุสื่อสาร', lockpick: 'สะเดาะกุญแจ', trap: 'วางกับดัก', hunting: 'ล่าสัตว์', fishing: 'ตกปลา', carpentry: 'ก่อสร้าง', music: 'ดนตรี', barter: 'ต่อรอง' };   // the approved 14 (rule 14 ค5)
 const BB_JOB0 = { firstaid: 'ผู้ช่วยพยาบาล', repair: 'ช่างซ่อมรถ', carpentry: 'ช่างไม้', cooking: 'แม่ครัว/พ่อครัว', farming: 'ชาวสวน', electric: 'ช่างไฟ', radio: 'คนจัดรายการวิทยุ', chem: 'ครูสอนเคมี', lockpick: 'ช่างกุญแจ', trap: 'คนเฝ้าสวน', hunting: 'พรานป่า', fishing: 'ชาวประมง', music: 'นักดนตรี', barter: 'แม่ค้า/พ่อค้าตลาด' };
 const bbSer = th => { const s = ((QDATA.rewards || {}).book_series || {})[th]; return s ? s.replace('book_series_', '') : SK_OLD[th] || null; };
-const BB_SLOT = {   // place on the plan (B01): house row left to right, porch in front, yard around it
+let BB_SLOT = {   // place on the plan (B01; the other bases are in move.js, mvUse swaps the table): house row left to right, porch in front, yard around it
   A: { pl: 'ในบ้าน', sz: 's', x: 30, y: 46, w: 100, h: 150 }, B: { pl: 'ในบ้าน', sz: 's', x: 130, y: 46, w: 84, h: 150 }, C: { pl: 'ในบ้าน', sz: 'm', x: 214, y: 46, w: 106, h: 150 },
   D: { pl: 'ในบ้าน', sz: 'm', x: 320, y: 46, w: 120, h: 150 }, E: { pl: 'ในบ้าน', sz: 's', x: 440, y: 46, w: 90, h: 150 },
   F: { pl: 'ชานบ้าน', sz: 'm', porch: 1, x: 30, y: 206, w: 400, h: 72 }, G: { pl: 'ลานข้างบ้าน ฝั่งซ้าย', sz: 'l', out: 1, x: 30, y: 296, w: 220, h: 122 },
@@ -7414,7 +7424,7 @@ function bbFix(c) { const first = !c.base; if (first) { c.base = bbFresh(); if (
       m.bk = m.sk ? { [m.sk]: m.sl || 1 } : {}; delete m.sl; if (m.sk) m.skill = BB_SK[m.sk]; }   // v29: book levels per series (skill.js); an old job = a free start, never above book 2 (t2)
     const s = /^r:/.test(m.job) && c.base.s[m.job.slice(2)]; if (/^r:/.test(m.job) && !(s && (s.st === 'b' || s.st === 'a' && BB[s.b].j))) m.job = 'rest'; }); skFix(c); tkFix(c); }
 // ---------- state helpers ----------
-const bbS = id => CST.base.s[id], bbIds = Object.keys(BB_SLOT);
+const bbS = id => CST.base.s[id]; let bbIds = Object.keys(BB_SLOT);
 const bbCrew = id => CST.members.filter(m => m.job === 'r:' + id && !m.away);
 const bbMySk = k => skOf(CST.me, k);
 const bbSkill = k => skBest(k);
@@ -7451,8 +7461,8 @@ function bbNightAfter(lines) { const c = CST, b = c.base;
   // building work
   for (const id of bbIds) { const s = bbS(id); if (s.st !== 'b') continue; s.rem = bbNum(s.rem - bbSpeed(id)); if (s.rem <= 0) bbFinish(id, lines); }
   // people without a bed, comfort rooms
-  const over = c.members.filter(m => !m.away).length + 1 - bbBeds(), joy = bbLv('bath') + (bbLv('lounge') ? 1 + bbLv('lounge') * 2 : 0) + (bbLv('kitchen') >= 3 ? 2 : 0); for (const m of c.members) m.morale += joy - (over > 0 ? 3 : 0) + kmNow().nite;   // v34: what people hear about you
-  if (over > 0) lines.push(`เตียงไม่พอ ${over} คนต้องนอนพื้น (ความสุขลดลง)`);
+  const over = c.members.filter(m => !m.away).length + 1 - bbBeds(), full = c.members.length + 1 - mvCap(), joy = bbLv('bath') + (bbLv('lounge') ? 1 + bbLv('lounge') * 2 : 0) + (bbLv('kitchen') >= 3 ? 2 : 0); for (const m of c.members) m.morale += joy - (over > 0 ? 3 : 0) - (full > 0 ? 2 : 0) + kmNow().nite;   // v34: what people hear about you
+  if (over > 0) lines.push(`เตียงไม่พอ ${over} คนต้องนอนพื้น (ความสุขลดลง)`); if (full > 0) lines.push(`ฐานนี้อยู่ได้ ${mvCap()} คน ตอนนี้เกินมา ${full} คน ทุกคนอึดอัด (ความสุข -2) ถึงเวลาหาฐานใหญ่กว่า`);
   if (bbLv('clinic') >= 3) c.wounds = [];
   skNight(lines); if (c.base.raid) bnIs() ? bnAuto(lines) : bbRaid(lines); if (c.base.cap) { delete c.base.cap; lines.push('โจรที่จับไว้แก้เชือกหนีไปตอนกลางคืน'); } bbPlan(lines); kmMorning(lines); }
 function bbFinish(id, lines) { const s = bbS(id); s.st = 'a'; s.lv = s.to; delete s.rem; delete s.tot; delete s.to; for (const m of bbCrew(id)) if (!BB[s.b].j) m.job = 'rest'; bbCrew(id).slice(BB[s.b].j || 0).forEach(m => { m.job = 'rest'; });
@@ -7467,7 +7477,7 @@ function bbPlan(lines) { const c = CST, b = c.base, r = bbLv('radio'); b.raid = 
   if (r >= 2 && kmB() === -2) { if (b.trader) { b.trader = null; lines.push('พ่อค้าเร่ได้ยินเรื่องของคุณ แล้วไม่ยอมมาที่นี่อีก (กรรมต่ำ)'); } }
   else if (r >= 2 && (!b.trader || c.day >= b.trader.next)) { const G = [['food_can_pork', 3, 4], ['food_water_gallon', 2, 5], ['med_drug_antibiotic', 1, 6], ['med_kit_pouch', 1, 5], ['ammo_round_9mm', 12, 6], ['ammo_round_12ga', 6, 6], ['build_soil', 1, 6], ['build_water_filter', 1, 8], ['build_power_generator_small', 1, 12], ['fuel_fuel_gas_can', 1, 6], ['parts_metal_sheet', 4, 6], [skBookDrop({ tier: 2 }), 1, 5]];
     b.trader = { next: c.day + (skBest('radio') >= 3 ? 2 : 3), of: G.sort(() => Math.random() - .5).slice(0, kmB() === 2 ? 5 : 4).map(o => ({ id: o[0], n: o[1], v: o[2] })) }; tkTraderNew(); lines.push('พ่อค้าเร่ตอบวิทยุแล้ว ดูของแลกได้ที่ห้องวิทยุ'); }
-  if (r >= 3 && c.members.length + 1 < bbBeds() && Math.random() < kmNow().join) { const nm = NAMES2.filter(n => n !== c.name && !c.members.some(m => m.name === n)); if (nm.length) { c.members.push({ name: nm[(Math.random() * nm.length) | 0], skill: null, hp: 80, morale: 55 + kmNow().mor, job: 'rest', days: 0 }); bbFix(c); const m = c.members[c.members.length - 1]; lines.push(`มีคนตามเสียงวิทยุมาถึงฐาน: ${m.name} (${m.old})`); } } }
+  if (r >= 3 && c.members.length + 1 < Math.min(bbBeds(), mvCap()) && Math.random() < kmNow().join) { const nm = NAMES2.filter(n => n !== c.name && !c.members.some(m => m.name === n)); if (nm.length) { c.members.push({ name: nm[(Math.random() * nm.length) | 0], skill: null, hp: 80, morale: 55 + kmNow().mor, job: 'rest', days: 0 }); bbFix(c); const m = c.members[c.members.length - 1]; lines.push(`มีคนตามเสียงวิทยุมาถึงฐาน: ${m.name} (${m.old})`); } } }
 function bbRaid(lines) { const c = CST, b = c.base, g = c.members.filter(m => !m.away && (m.job === 'guard' || /^r:/.test(m.job) && bbS(m.job.slice(2)).st === 'a' && bbS(m.job.slice(2)).b === 'tower')); let d = bbDefence(), shots = 0;
   for (const m of g) { const am = Object.keys(c.store).find(id => /^ammo_round_/.test(id) && c.store[id] >= 3); if (am) { bbTake(am, 3); shots += 3; d += 1; } }   // armed guards use ammo (approved p24)
   const str = b.raid, f = bbS('FN'); b.raid = 0; skRaid(lines);
@@ -7519,24 +7529,24 @@ const BB_ART = { bed: '<rect x="4" y="18" width="32" height="10" rx="2" fill="#7
 const bbIco = k => `<svg viewBox="0 0 40 40" aria-hidden="true">${BB_ART[k] || ''}</svg>`;
 let BB_SEL = 'C', BB_REC = 'bandage', BB_WHO = -1;
 function bbPlanSvg() { const c = CST, up = id => { const s = bbS(id), b = BB[s.b]; return s.st === 'a' && s.lv < 3 && bbParts() >= bbUpCost(b, s.lv) && bbSkill(b.sk) >= s.lv + 1; };
-  const sl = bbIds.filter(id => id !== 'FN').map(id => { const p = BB_SLOT[id], s = bbS(id), b = BB[s.b], on = BB_SEL === id, wide = p.h < 100, n = bbCrew(id).length; let fill = '#f7f0dc', dash = '', sub = '', mark = '';
+  const sl = bbIds.filter(id => id !== 'FN').map(id => { const p = BB_SLOT[id], s = bbS(id), b = BB[s.b], on = BB_SEL === id, wide = p.h < 100 && p.w > 160, isz = wide || p.h >= 100 ? 48 : clamp(p.h - 46, 22, 48), n = bbCrew(id).length; let fill = '#f7f0dc', dash = '', sub = '', mark = '';
     if (s.st === 'e') { fill = '#e4d9bd'; dash = 'stroke-dasharray="9 6"'; sub = 'ขนาด' + BB_SZ[p.sz]; } if (s.st === 'x') { fill = '#e3cfc2'; sub = 'เสีย ต้องซ่อม'; mark = `<path d="M${p.x + 12} ${p.y + 8}l10 13-7 5 11 14" stroke="#c2362b" stroke-width="3" fill="none"/>`; }
     if (s.st === 'b') { fill = 'url(#bbH)'; sub = `เหลือ ${bbNum(s.rem)} งาน`; } if (s.st === 'a') { sub = 'ระดับ ' + s.lv; if (up(id)) mark = `<g transform="translate(${p.x + p.w - 27} ${p.y + 6}) scale(1.15)"><circle cx="9" cy="9" r="9" fill="#f2c14e" stroke="#2a261f" stroke-width="1.6"/><path d="M9 3l5 7h-3v5H7v-5H4z" fill="#2a261f"/></g>`; }
-    const nm = s.st === 'e' ? (p.porch ? 'ชานบ้านว่าง' : p.out ? 'ลานว่าง' : 'ห้องว่าง') : b.n, cx = p.x + p.w / 2, ix = wide ? p.x + p.w / 2 - 110 : cx - 24, iy = wide ? p.y + 14 : p.y + p.h / 2 - 48, tx = wide ? cx + 20 : cx, fs = p.w < 95 ? 15 : 17;
+    const nm = s.st === 'e' ? (p.porch ? 'ชานบ้านว่าง' : p.out ? 'ลานว่าง' : 'ห้องว่าง') : b.n, cx = p.x + p.w / 2, ix = wide ? Math.max(p.x + 4, cx - 110) : cx - isz / 2, iy = wide ? p.y + 14 : isz < 48 ? p.y + 3 : p.y + p.h / 2 - 48, tx = wide ? cx + 20 : cx, fs = p.w < 95 ? 15 : 17;
     return `<g class="sl" data-slot="${id}" role="button" tabindex="0" aria-label="${nm}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${fill}" stroke="${on ? '#a44a3a' : '#2a261f'}" stroke-width="${on ? 5 : 2}" ${dash}/>${mark}
-      ${s.st === 'e' ? `<text x="${ix + 24}" y="${iy + 38}" text-anchor="middle" font-size="42" fill="#9a8a66">+</text>` : `<svg x="${ix}" y="${iy}" width="48" height="48" viewBox="0 0 40 40" opacity="${s.st === 'x' ? .5 : 1}">${BB_ART[s.b]}</svg>`}
+      ${s.st === 'e' ? `<text x="${ix + isz / 2}" y="${iy + isz * .8}" text-anchor="middle" font-size="${isz * .87}" fill="#9a8a66">+</text>` : `<svg x="${ix}" y="${iy}" width="${isz}" height="${isz}" viewBox="0 0 40 40" opacity="${s.st === 'x' ? .5 : 1}">${BB_ART[s.b]}</svg>`}
       <text x="${tx}" y="${wide ? p.y + 32 : p.y + p.h - 30}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="#2a261f">${nm}</text><text x="${tx}" y="${wide ? p.y + 53 : p.y + p.h - 11}" text-anchor="middle" font-size="${fs - 2}" fill="#5f5747">${sub}${n ? ` · ${n} คน` : ''}</text></g>`; }).join('');
   const f = bbS('FN'), F = BB_SLOT.FN, car = c.car.at === 'base';
   return `<svg class="bbPlan" viewBox="0 0 660 474" preserveAspectRatio="xMidYMid meet" aria-label="ผังฐาน"><defs><pattern id="bbH" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#f7e2a8"/><rect width="6" height="14" fill="#f2c14e" opacity=".55"/></pattern></defs>
-    <rect x="14" y="196" width="632" height="238" fill="#bcb98e"/><path d="M14 46L52 10H608L646 46Z" fill="#7a4a3a" stroke="#2a261f" stroke-width="2.5"/>
+    ${MV_K !== 'b01' ? mvSvg() : `<rect x="14" y="196" width="632" height="238" fill="#bcb98e"/><path d="M14 46L52 10H608L646 46Z" fill="#7a4a3a" stroke="#2a261f" stroke-width="2.5"/>
     <g class="sl" data-slot="ST" role="button" tabindex="0" aria-label="คลัง"><rect x="530" y="46" width="100" height="150" fill="#d8c79c" stroke="${BB_SEL === 'ST' ? '#a44a3a' : '#2a261f'}" stroke-width="${BB_SEL === 'ST' ? 5 : 2}"/><path d="M544 88h72M544 118h72" stroke="#7a5530" stroke-width="4"/><path d="M550 66h20v20h-20zM576 72h16v14h-16zM556 98h26v18h-26zM590 94h18v22h-18z" fill="#a87a48" stroke="#3b2d22" stroke-width="1.5"/><text x="580" y="166" text-anchor="middle" font-size="17" font-weight="600" fill="#2a261f">คลัง</text><text x="580" y="185" text-anchor="middle" font-size="15" fill="#5f5747">ของทั้งฐาน</text></g>
-    <rect x="440" y="206" width="190" height="72" fill="#a9a598" stroke="#2a261f" stroke-width="2" stroke-dasharray="4 5"/>${car ? '<g transform="translate(497 212)"><rect x="0" y="4" width="76" height="34" rx="8" fill="#a8322a" stroke="#2a261f" stroke-width="2"/><rect x="14" y="8" width="12" height="26" rx="3" fill="#33424a"/><rect x="48" y="8" width="10" height="26" rx="3" fill="#33424a"/></g>' : ''}<text x="535" y="${car ? 270 : 248}" text-anchor="middle" font-size="15" fill="#2a261f">${car ? 'รถ · น้ำมัน ' + Math.round(c.car.fuel * 100) + '%' : 'ที่จอดรถ (รถไม่อยู่)'}</text>${sl}
+    <g class="sl" data-slot="CAR" role="button" tabindex="0" aria-label="รถและท้ายรถ"><rect x="440" y="206" width="190" height="72" fill="#a9a598" stroke="${BB_SEL === 'CAR' ? '#a44a3a' : '#2a261f'}" stroke-width="${BB_SEL === 'CAR' ? 5 : 2}" stroke-dasharray="4 5"/>${car ? '<g transform="translate(497 212)"><rect x="0" y="4" width="76" height="34" rx="8" fill="#a8322a" stroke="#2a261f" stroke-width="2"/><rect x="14" y="8" width="12" height="26" rx="3" fill="#33424a"/><rect x="48" y="8" width="10" height="26" rx="3" fill="#33424a"/></g>' : ''}<text x="535" y="${car ? 270 : 248}" text-anchor="middle" font-size="15" fill="#2a261f">${car ? mvCarTxt() : 'ที่จอดรถ (รถไม่อยู่)'}</text></g>`}${sl}
     <g class="sl" data-slot="FN" role="button" tabindex="0" aria-label="รั้ว"><rect x="${F.x}" y="${F.y}" width="${F.w}" height="${F.h}" fill="${f.st === 'b' ? 'url(#bbH)' : ['', '#a87a48', '#9aa3a6', '#5f6a70'][f.lv || 1]}" stroke="${BB_SEL === 'FN' ? '#a44a3a' : '#2a261f'}" stroke-width="${BB_SEL === 'FN' ? 5 : 2}"/><text x="330" y="${F.y + 21}" text-anchor="middle" font-size="16" font-weight="600" fill="#1c1812">${BB[f.b].n} · ${f.st === 'b' ? 'กำลังเสริม เหลือ ' + bbNum(f.rem) + ' งาน' : 'ระดับ ' + f.lv}</text></g></svg>`; }
 function bbStrip() { const c = CST, [fd, wd] = baseFoodDays(), pw = bbPower(), n = c.members.filter(m => !m.away).length + 1, bd = bbBeds();
   const t = (l, v, s, bad) => `<div class="${bad ? 'bad' : ''}"><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
   return `<div class="bbS">${t('ชิ้นส่วน', bbParts(), 'ใช้สร้าง ซ่อม คราฟต์')}${t('อาหาร/น้ำ', fd.toFixed(0) + ' / ' + wd.toFixed(0), 'วันที่อยู่ได้', fd < 1 || wd < 1)}${t('ไฟฟ้า', pw.grid ? 'มีไฟ' : pw.cap ? pw.use + '/' + pw.cap : 'ไม่มี', pw.grid ? 'ไฟเกาะยังไม่ดับ' : pw.gen ? 'เชื้อเพลิง ' + bbNum(pw.fuel) : 'ต้องมีโรงปั่นไฟ', !pw.grid && pw.use > pw.cap)}
-    ${t('ป้องกัน', bbNum(bbDefence()), 'รั้ว + ยาม').replace('<div', '<div data-slot="FN" style="cursor:pointer"')}${t('เตียง', n + '/' + bd, 'คน/เตียง', n > bd)}${t('ความสุข', Math.round(c.morale), 'เฉลี่ยของกลุ่ม', c.morale < 30)}</div>`; }
-function bbBase() { $('cpL').innerHTML = `<h2 class="bbPT">ผังฐาน · บ้านสวนชานเมือง</h2>${bbPlanSvg()}${bbStrip()}`; const D = bbDetail(BB_SEL); $('cpR').innerHTML = `<h2>${D.t}</h2>${D.h}`;
+    ${t('ป้องกัน', bbNum(bbDefence()), 'รั้ว + ยาม').replace('<div', '<div data-slot="FN" style="cursor:pointer"')}${t('เตียง', n + '/' + bd, `คน/เตียง · จุ ${mvCap()}`, n > bd || c.members.length + 1 > mvCap())}${t('ความสุข', Math.round(c.morale), 'เฉลี่ยของกลุ่ม', c.morale < 30)}</div>`; }
+function bbBase() { $('cpL').innerHTML = `<h2 class="bbPT">ผังฐาน · ${mvBase().n} <button class="g mvTo" id="mvTo">ย้ายฐาน</button></h2>${bbPlanSvg()}${bbStrip()}`; $('mvTo').onclick = () => { MV.back = 'base'; CP_TAB = 'move'; sfx('page', .4); campBase(); }; const D = bbDetail(BB_SEL); $('cpR').innerHTML = `<h2>${D.t}</h2>${D.h}`;
   cpV().querySelectorAll('[data-slot]').forEach(g => { g.onclick = () => { BB_SEL = g.dataset.slot; campBase(); }; g.onkeydown = e => { if (e.key === 'Enter') g.onclick(); }; });
   $('cpR').querySelectorAll('[data-do]').forEach(b => b.onclick = () => bbDo(b.dataset.do, b.dataset.k)); }
 const bbTag = t => `<span class="bbT">${t}</span>`;
@@ -7548,7 +7558,7 @@ function bbNeed(b, parts, x, lv) { const L = [`ชิ้นส่วน ${parts}
   if (lv) { const v = bbSkill(b.sk); if (v < lv) { ok = false; out.push(bbNo(`ต้องมีคนสกิล${BB_SK[b.sk]} ระดับ ${lv} (ตอนนี้ ${v}) · อ่านหนังสือหรือหาคนเพิ่ม`)); } }
   return { ok, out }; }
 const bbMine = () => Math.round((.5 + .15 * bbMySk('carpentry') + (skTr(CST.me, 'diligent') ? .25 : 0)) * 10) / 10;
-function bbDetail(id) { const c = CST;
+function bbDetail(id) { const c = CST; if (id === 'CAR') return mvCarDet(); if (id !== 'ST' && !BB_SLOT[id]) id = BB_SEL = 'ST';
   if (id === 'ST') { const cat = k => Object.entries(c.store).filter(([i]) => itm(i).cat === k).reduce((a, [, n]) => a + n, 0); return { t: 'คลังของฐาน', h: `${bbTag('มีทุกฐาน')}${bbTag('ไม่กินช่อง')}<p>ของที่ขนกลับมาอยู่ที่นี่ทั้งหมด การสร้างและคราฟต์หยิบจากคลังให้เอง</p><table class="bbTb"><tr><td>อาหาร/น้ำ</td><td>${cat('food')}</td></tr><tr><td>ยา</td><td>${cat('med')}</td></tr><tr><td>กระสุน</td><td>${cat('ammo')}</td></tr><tr><td>ชิ้นส่วน (แต้ม)</td><td>${bbParts()}</td></tr><tr><td>เชื้อเพลิง (แต้ม)</td><td>${bbNum(bbFuelPts() + c.base.tank)}</td></tr></table><button data-do="store">เปิดคลัง</button>` }; }
   const p = BB_SLOT[id], s = bbS(id), b = BB[s.b], tags = bbTag(p.pl) + (p.sz ? bbTag('ขนาด' + BB_SZ[p.sz]) : bbTag('ไม่กินช่อง'));
   if (s.st === 'e') { const L = Object.keys(BB).filter(k => bbFits(k, id)); return { t: p.porch ? 'ชานบ้านว่าง' : p.out ? 'ลานว่าง' : 'ห้องว่าง', h: `${tags}<p>เลือกสิ่งที่จะสร้างในช่องนี้</p>${L.map(k => { const B = BB[k], dup = bbIds.some(i => bbS(i).b === k && bbS(i).st !== 'e') && k !== 'garden', n = bbNeed(B, skParts(B.p), B.x); return bbRow(bbIco(k), B.n, [B.e[0], ...n.out, `งาน ${B.d} วัน${B.j ? ' · คนประจำ ' + B.j : ''}${B.pw ? ' · ใช้ไฟ ' + B.pw : ''}`], dup ? '<small>มีแล้ว</small>' : `<button data-do="build" data-k="${k}" ${n.ok ? '' : 'disabled'}>สร้าง</button>`); }).join('')}` }; }
@@ -7566,7 +7576,7 @@ function bbRadioH() { const b = CST.base, r = bbLv('radio'); if (!r) return '<p>
   return `<div class="bbN">${bnIs() ? bbNo(`${bnWarn()} · ป้องกันของเรา ${bbNum(bbDefence())}`) : b.raid ? bbNo(`ฝูงซอมบี้กำลังมาที่ฐาน กำลังฝูง ~${Math.round(b.raid)} · ป้องกันของเรา ${bbNum(bbDefence())}`) : 'คืนนี้ไม่มีรายงานการบุก'}</div>${h ? `<div class="bbN">ของเหลือมากที่ "${h.n}" ถึงวันที่ ${b.hot.until}</div>` : ''}
     ${r >= 2 && b.trader ? `<h3>พ่อค้าเร่</h3>${b.trader.of.every(o => o.sold) ? '<p>แลกของกันหมดแล้ว รอเขากลับมารอบหน้า</p>' : bbRow(icoQ((b.trader.of.find(o => !o.sold) || {}).id), 'ลุงเปี๊ยก', [b.trader.of.filter(o => !o.sold).map(o => `${itm(o.id).th} x${o.n}`).join(' · '), 'ไม่มีเงิน มีแต่ของแลกของ'], '<button data-do="trade">แลกของ</button>')}` : ''}`; }
 function bbDo(a, k) { const c = CST, id = BB_SEL, s = c.base.s[id], work = (d, to) => { bbFree(id); Object.assign(s, { st: 'b', rem: d, tot: d, to }); delete s.lv; delete s.was; sfx('craftH', .7); };
-  if (a === 'store') CP_TAB = 'store'; if (a === 'ppl') CP_TAB = 'ppl'; if (a === 'craft') CP_TAB = 'craft'; if (a === 'skill') CP_TAB = 'skill'; if (a === 'train') return skTrain(k); if (a === 'line') { const m = c.members[+k]; m.train = m.train === 'melee' ? 'gun' : 'melee'; }
+  if (a === 'unload') return mvUnload(); if (a === 'trunk') CP_TAB = 'store'; if (a === 'store') CP_TAB = 'store'; if (a === 'ppl') CP_TAB = 'ppl'; if (a === 'craft') CP_TAB = 'craft'; if (a === 'skill') CP_TAB = 'skill'; if (a === 'train') return skTrain(k); if (a === 'line') { const m = c.members[+k]; m.train = m.train === 'melee' ? 'gun' : 'melee'; }
   if (a === 'build') { const B = BB[k], x = B.x && bbFind(B.x); if (B.x && !x || bbParts() < skParts(B.p)) return; if (x) bbTake(x, 1); bbPay(skParts(B.p)); s.b = k; work(B.d, 1); campToast('เริ่มสร้าง' + B.n + ' · มอบคนมาช่วยจะเสร็จเร็วขึ้น'); }
   if (a === 'fix') { const lv = s.was || 1; if (!bbPay(skParts(BB[s.b].p / 2))) return; work(1, lv); campToast('เริ่มซ่อม' + BB[s.b].n); }
   if (a === 'up') { const B = BB[s.b], lv = s.lv; if (bbSkill(B.sk) < lv + 1 || !bbPay(bbUpCost(B, lv))) return; work(lv + 1, lv + 1); }
@@ -7762,14 +7772,14 @@ const skBody2Head = z => skPk('hawk') && AIM.tgt && AIM.tgt.z === z && AIM.tgt.p
 function skDoor(d) { if (!skOn()) return; const c = d.c0; if (zombies.some(z => z.state !== 'dead' && Math.hypot(z.x - (c.x0 + c.x1) / 2, z.y - (c.y0 + c.y1) / 2) < 2)) SK.vis.doorT = 8; }
 function skFound(pr) {   // first time a container is opened: experience, and a sharp eye finds something more
   if (!skOn() || pr.skF) return; pr.skF = 1; skGain('wits', 3); if (Math.random() < .2 * skP('wits')) { const T = (LOOT[RUN.site.loot] || LOOT.grocery).filter(x => !/^w:/.test(x[0])), r = T[(Math.random() * T.length) | 0]; { campDynRI(r[0]); pr.rl.push({ id: r[0], n: r[1] }); say('สังเกตเห็นของที่ซ่อนอยู่ข้างใน', 2); } } }
-function skSite() { const c = CST, n = Object.entries(c.bag).reduce((a, [id, q]) => { const [w, h] = itSize(id); return a + Math.ceil(q / itStack(id)) * w * h; }, 0); SK_POP = [];
+function skSite() { const c = CST, n = bodyKg(c.bag); SK_POP = [];
   SK.src = null; SK.vis = { climb: 0, run: 0, load: skLoad(n), loadT: 1, doorT: 0, low: 0, hear: [], hearT: 0 }; if ((c.sites[RUN.site.id] || {}).n === 1) skGain('wits', 8);   // a new place
   // a locked drawer or box here and there: an extra on top of the normal loot, opened with the lockpicking skill
   const L = PROPS[0].concat(PROPS[1]).filter(pr => pr.search && /^(counter|table|boxes|shelf|bedside|cabinet)/.test(pr.pid)); for (const pr of L) pr.lock = Math.random() < .3 ? 1 : 0; if (L.length && !L.some(pr => pr.lock)) L[(Math.random() * L.length) | 0].lock = 1; mgSite(); }   // at least one per visit
-const skLoad = cells => clamp((cells / 24 - .6) / .4, 0, 1);   // stand-in for weight until carry limits exist: the fuller the bag, the more a run costs (08 ค)
+const skLoad = kg => clamp((kg - KG_HEAVY) / (KG_STOP - KG_HEAVY), 0, 1);   // v36: whole body weight (08 ค): normal up to 20 kg, then a run costs more and more
 function skTick(dt) { if (!skOn() || player.dead) return; const p = player, V = SK.vis;
   if (p.moving) { const m = p.moving * dt; if (p.moving > 2) { V.run += m; skCount('runner', m); if (V.run > 25) { V.run -= 25; skGain('body', 1.5); } } if (V.load > 0) skCount('back', m); }
-  if ((V.loadT -= dt) < 0) { V.loadT = 2; V.load = skLoad(runStacks().reduce((a, s) => a + s.w * s.h, 0)); }
+  if ((V.loadT -= dt) < 0) { V.loadT = 2; const kg = V.kg = bodyKg(runBagNow()); V.load = skLoad(kg); if (kg > KG_STOP && !V.hvy) { V.hvy = 1; say('ของหนักเกินไป วิ่งไม่ไหว', 2.4); } if (kg <= KG_STOP) V.hvy = 0; }
   if (p.moving && p.stance !== 'stand' && !p.aim) { const near = zombies.filter(z => z.state !== 'dead' && Math.hypot(z.x - p.x, z.y - p.y) < 6); if (near.some(z => z.state === 'wander' || z.state === 'investigate') && !near.some(z => z.state === 'hunt' || z.state === 'claw')) { skCount('quiet', dt); skGain('wits', dt * .25); } }
   if (V.doorT > 0 && (V.doorT -= dt) <= 0) skCount('ear');
   if (p.hp < 25) V.low = 1; else if (V.low && p.hp > 40) { V.low = 0; skCount('tough'); }
@@ -8013,7 +8023,7 @@ const tkSiteSay = s => tkTipsAt(s.id).map(t => ` · ${t.by}บอกว่าม
 const tkPin = s => tkTipsAt(s.id).map(t => `<small style="color:#f0d27a">★ ${esc2(t.by)}บอกว่ามี${itm(t.id.replace('w:', '')).th}ซ่อนอยู่</small><br>`).join('');
 // leaving the base: a close friend or partner slips something from their own things into your bag, once a day
 function tkSendOff() { const c = CST; if (c.at !== 'base' || c.sendD === c.day) return; const m = skHome().filter(m => tkTier(m) >= 3 && m.morale >= 45).sort((a, b) => tkTier(b) - tkTier(a) || b.bond - a.bond)[0]; if (!m) return; c.sendD = c.day; if (Math.random() > (m.lov ? .7 : .45)) return;
-  const id = Object.keys(m.stash).find(id => /^(food|med)$/.test(itm(id).cat) && itSize(id)[1] === 1); if (!id) return; const b = Object.assign({}, c.bag); b[id] = (b[id] || 0) + 1; if (!campPack(b)) return; c.bag = b; if (!(--m.stash[id] > 0)) delete m.stash[id]; return `${m.name}ฝาก${itm(id).th}ติดกระเป๋ามาให้ "กลับมาให้ได้นะ"`; }
+  const id = Object.keys(m.stash).find(id => /^(food|med)$/.test(itm(id).cat) && itSize(id)[1] === 1); if (!id) return; const b = Object.assign({}, c.bag); b[id] = (b[id] || 0) + 1; if (!campFits(b)) return; c.bag = b; if (!(--m.stash[id] > 0)) delete m.stash[id]; return `${m.name}ฝาก${itm(id).th}ติดกระเป๋ามาให้ "กลับมาให้ได้นะ"`; }
 // ======================================================================
 // barter values (points, same scale as the trader of v28) and what people keep for themselves
 // ======================================================================
@@ -8162,6 +8172,12 @@ const BS_ROOM = {   // win = the window in the N wall, nx1 = where the N wall fu
 const BS_YARD = { F: { x0: 6.4, x1: 9.6, y0: -1.2, y1: -.2 }, G: { x0: 0, x1: 6, y0: -8.6, y1: -5 }, H: { x0: 23.6, x1: 27.4, y0: -10, y1: -5 }, T: { x0: 10.5, x1: 12.5, y0: -10.9, y1: -8.9 } };
 const BS_LAMPS = [[2, 2, 2.65, 2, 2, 3.4], [5.7, 2, 2.65, 5.7, 2, 3], [9.4, 2, 2.65, 9.4, 2, 3.4], [13.85, 2, 2.65, 13.85, 2, 3.6], [17.8, 2, 2.65, 17.8, 2, 3], [21.25, 2, 2.65, 21.25, 2, 3.4],   // rooms
   [6, -11.62, 3.7, 6, -13, 7], [13.5, -.5, 3.1, 13.5, -6.5, 7], [18.4, -11.62, 3.7, 19.4, -13.2, 7]];                                                                       // floodlights: one on the porch wall, two on poles at the front fence, turned to the road where the fight is
+// v36: what differs from base to base besides the boxes above. move.js (mvUse) refills BS, BS_ROOM, BS_YARD, BS_FIRE, BSX and RD_STORE when the group moves.
+let BSX = { front: 'S', post: [[16.4, -10.4], [4, -10.4], [25.6, -10.9]], help: [11.5, -9.6], night: [13.75, -1.6, -Math.PI / 2], day: [18.2, -7.5, -Math.PI / 2], exit: { a: [13.3, -.22], b: [14.2, -.22], n: [0, -1] }, eat: [20.5, 3.4],
+  spawn: { S: [3, 27, -18.4, -17.4], W: [-11.4, -10.4, -10, 3], E: [33.2, 34.4, -10, 3], N: [1, 22, 12, 13] }, side: { S: 'ถนนหน้าบ้าน', W: 'ทุ่งฝั่งซ้าย', E: 'ทุ่งฝั่งขวา', N: 'หลังบ้าน' },
+  road: -15.4, ends: [-11.2, 34.2], bnY: [-16.8, -14], bnBack: [3, 20, 12.6], cover: [21, -14.2] };
+const bsMid = () => [(BSX.exit.a[0] + BSX.exit.b[0]) / 2, (BSX.exit.a[1] + BSX.exit.b[1]) / 2];
+const bsInST = (o, m = 0, top = 0) => { const r = BS_ROOM.ST, y0 = r.y0 ?? BS.hy0, y1 = r.y1 ?? BS.hy1; return o.x > r.x0 - m && o.x < r.x1 + m && o.y > y0 - m && o.y < y1 + m - top; };
 const BS_FIRE = [16.9, -7.9], bsFireOn = () => MAP_ID === 'base' && !POWER && !DAY;
 const RD_FH = [0, 1.1, 1.35, 1.8], RD_FHP = [0, 24, 44, 70];   // fence height and hits per 2 m piece, by level
 let RD = { on: 0, guards: [], segs: [] };
@@ -8186,19 +8202,22 @@ function buildBase() { HC = 2.8; STAIR = { x0: 900, x1: 901, y0: 900, y1: 901, n
   bsPart(4, 4.2, 0, D1, [{ a: .3, b: 1.2, mat: 'toilet' }]); bsPart(7.2, 7.4, 0, D1, []); bsPart(11.4, 11.6, 0, D1, [{ a: .3, b: 1.7, arch: 1 }]); bsPart(16.1, 16.3, 0, D1, [{ a: .3, b: 1.2, mat: 'wood' }]); bsPart(19.3, 19.5, 0, D1, [{ a: .3, b: 1.2, mat: 'wood' }]);
   for (const x of [-.05, 4.1, 8.2, 12.3, 16.2]) B(0, { x0: x - .07, x1: x + .07, y0: -2.57, y1: -2.43, z1: 2.6, kind: 'post', sight: 0 });   // porch posts (the porch roof is not drawn, like every ceiling: 02 ค22)
   for (const x of [6, 18.4]) B(0, { x0: x - .07, x1: x + .07, y0: -11.37, y1: -11.23, z1: 3.8, kind: 'post', sight: 0 });   // floodlight poles on the front fence
+  bsCommon({ x0: 20, x1: 21.8, y0: -7.6, y1: -3.4 });   // parked beside the storage (14 ก2), 1 m and more free all round
+  for (const b of L[0]) { b.sightZ = b.sightZ || (b.z1 - b.z0); if (b.z0 >= 2.0) b.solid = 0; }
+  placeProps(); }
+function bsCommon(car) {   // what every base has: fire drum, fence, guard tower, parked car
   B(0, Object.assign({ z1: .9, kind: 'fire', sight: 0 }, { x0: BS_FIRE[0] - .3, x1: BS_FIRE[0] + .3, y0: BS_FIRE[1] - .3, y1: BS_FIRE[1] + .3 }));   // oil-drum fire: the only yard light when there is no power
   bsFence();
   const t = rdS('T'); if (t && t.st === 'a' && t.b === 'tower') { const r = BS_YARD.T; CRATES.push(B(0, { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, z1: 2.0, kind: 'tower', sight: 0, top: 2.0, ladder: 'W', lv: t.lv }));
-    B(0, { x0: r.x0 - .15, x1: r.x0, y0: -10.15, y1: -9.65, z1: 2.4, kind: 'ladder', solid: 0, sight: 0 }); }
-  if (!CST || !CST.car || CST.car.at === 'base') B(0, { x0: 20, x1: 21.8, y0: -7.6, y1: -3.4, z1: 1.45, kind: 'car', sight: 1, sightZ: .95 });   // parked beside the storage (14 ก2), 1 m and more free all round
-  for (const b of L[0]) { b.sightZ = b.sightZ || (b.z1 - b.z0); if (b.z0 >= 2.0) b.solid = 0; }
-  placeProps(); }
+    B(0, { x0: r.x0 - .15, x1: r.x0, y0: r.y0 + .75, y1: r.y0 + 1.25, z1: 2.4, kind: 'ladder', solid: 0, sight: 0 }); }
+  if (!CST || !CST.car || CST.car.at === 'base') B(0, Object.assign({ z1: 1.45, kind: 'car', own: 1, sight: 1, sightZ: .95 }, car)); }
 function bsFence() { const lv = rdFenceLv(), h = RD_FH[lv], max = Math.round(RD_FHP[lv] * (1 + .06 * (CST && CST.me ? skBest('carpentry') : 0))), S2 = []; RD.segs = S2; if (!lv) return;
   const add = (o, gate) => { const b = B(0, Object.assign({ z1: h, kind: 'fence', sight: 0, max: gate ? Math.round(max * .7) : max, lv, gate: gate ? 1 : 0, seg: S2.length }, o)); b.hp = b.max; S2.push(b); };
   const run = (a, b, mk) => { const n = Math.max(1, Math.round((b - a) / 2)); for (let i = 0; i < n; i++) mk(a + (b - a) * i / n, a + (b - a) * (i + 1) / n); }, t = .06;
-  for (const [a, b] of [[BS.fx0, BS.gate[0]], [BS.gate[1], BS.fx1]]) run(a, b, (p, q) => add({ x0: p, x1: q, y0: BS.fy0 - t, y1: BS.fy0 + t, side: 'S' }));
-  add({ x0: BS.gate[0], x1: BS.gate[1], y0: BS.fy0 - t, y1: BS.fy0 + t, side: 'S' }, 1);
-  run(BS.fx0, BS.fx1, (p, q) => add({ x0: p, x1: q, y0: BS.fy1 - t, y1: BS.fy1 + t, side: 'N' }));
+  const fr = BSX.front, [yf, yb] = fr === 'S' ? [BS.fy0, BS.fy1] : [BS.fy1, BS.fy0];   // the gate is on the road side
+  for (const [a, b] of [[BS.fx0, BS.gate[0]], [BS.gate[1], BS.fx1]]) run(a, b, (p, q) => add({ x0: p, x1: q, y0: yf - t, y1: yf + t, side: fr }));
+  add({ x0: BS.gate[0], x1: BS.gate[1], y0: yf - t, y1: yf + t, side: fr }, 1);
+  run(BS.fx0, BS.fx1, (p, q) => add({ x0: p, x1: q, y0: yb - t, y1: yb + t, side: fr === 'S' ? 'N' : 'S' }));
   run(BS.fy0, BS.fy1, (p, q) => { add({ x0: BS.fx0 - t, x1: BS.fx0 + t, y0: p, y1: q, side: 'W' }); add({ x0: BS.fx1 - t, x1: BS.fx1 + t, y0: p, y1: q, side: 'E' }); }); }
 // ---------- props: the lab's models by id, locked sizes (01 ก13, 02 ค9); returns the same shape as PROPS3D.place ----------
 const BS_MODEL = {};
@@ -8304,11 +8323,12 @@ function bsMesh(b) { const m = new PROPS3D.Mesh();
     for (let i = 0; i < 10; i++) m.box(x0 + .2 * i, y0, Z - .08, x0 + .2 * i + .185, y1, Z, i % 2 ? w : '#a98358', { bottom: 1 });
     for (const z of [.6, 1.3]) { m.box(x0, y0 + .05, z, x1, y0 + .09, z + .1, w, { bottom: 1 }); m.box(x0, y1 - .09, z, x1, y1 - .05, z + .1, w, { bottom: 1 }); m.box(x1 - .09, y0, z, x1 - .05, y1, z + .1, w, { bottom: 1 }); }
     const rail = b.lv > 1 ? .55 : .1; for (const [a0, b0, a1, b1] of [[x0, y0, x1, y0 + .05], [x0, y1 - .05, x1, y1], [x1 - .05, y0, x1, y1]]) { m.box(a0, b0, Z + .7, a1, b1, Z + .8, w, { bottom: 1 }); m.box(a0, b0, Z + .05, a1, b1, Z + .05 + rail, b.lv > 2 ? '#8d9994' : w, { bottom: 1 }); } }
-  if (b.kind === 'car') { const { x0, x1, y0, y1 } = b, c = '#6f8c9a', k = '#15181a'; m.cbox(x0, y0, .28, x1, y1, .85, .07, c, { bottom: 1 }); m.cbox(x0 + .14, y0 + 1.25, .85, x1 - .14, y1 - .35, 1.42, .12, c);   // small pickup-size hatchback, nose to the gate (PLACEHOLDER: no car in the prop lab yet)
+  if (b.kind === 'car') { const { x0, x1, y0, y1 } = b.ax === 'x' ? { x0: 0, x1: b.y1 - b.y0, y0: 0, y1: b.x1 - b.x0 } : b, c = '#6f8c9a', k = '#15181a'; m.cbox(x0, y0, .28, x1, y1, .85, .07, c, { bottom: 1 }); m.cbox(x0 + .14, y0 + 1.25, .85, x1 - .14, y1 - .35, 1.42, .12, c);   // small pickup-size hatchback, nose to the gate (PLACEHOLDER: no car in the prop lab yet)
     for (const y of [y0 + .75, y1 - .75]) for (const x of [x0 - .02, x1 - .2]) { m.box(x, y - .3, .02, x + .22, y + .3, .62, k); m.box(x - .005, y - .13, .19, x + .225, y + .13, .45, '#a8aeaa', { bottom: 1 }); }
     const G = '#1d2a30', e = .006; m.decal([[x0 + .28, y0 + 1.25 - e, .9], [x1 - .28, y0 + 1.25 - e, .9], [x1 - .28, y0 + 1.25 - e, 1.3], [x0 + .28, y0 + 1.25 - e, 1.3]], G, [0, -1, 0]); m.decal([[x0 + .28, y1 - .35 + e, .9], [x1 - .28, y1 - .35 + e, .9], [x1 - .28, y1 - .35 + e, 1.3], [x0 + .28, y1 - .35 + e, 1.3]], G, [0, 1, 0]);
     for (const [x, n] of [[x0 + .14 - e, -1], [x1 - .14 + e, 1]]) for (const [a, d] of [[y0 + 1.42, y0 + 2.45], [y0 + 2.55, y1 - .52]]) m.decal([[x, a, .9], [x, d, .9], [x, d, 1.28], [x, a, 1.28]], G, [n, 0, 0]);
-    for (const x of [x0 + .12, x1 - .42]) { m.decal([[x, y0 - e, .55], [x + .3, y0 - e, .55], [x + .3, y0 - e, .72], [x, y0 - e, .72]], '#d8d4b8', [0, -1, 0]); m.decal([[x, y1 + e, .55], [x + .3, y1 + e, .55], [x + .3, y1 + e, .68], [x, y1 + e, .68]], '#8a2a22', [0, 1, 0]); } m.box(x0 + .1, y0 - .05, .3, x1 - .1, y0 + .02, .45, '#2b2f31', { bottom: 1 }); }
+    for (const x of [x0 + .12, x1 - .42]) { m.decal([[x, y0 - e, .55], [x + .3, y0 - e, .55], [x + .3, y0 - e, .72], [x, y0 - e, .72]], '#d8d4b8', [0, -1, 0]); m.decal([[x, y1 + e, .55], [x + .3, y1 + e, .55], [x + .3, y1 + e, .68], [x, y1 + e, .68]], '#8a2a22', [0, 1, 0]); } m.box(x0 + .1, y0 - .05, .3, x1 - .1, y0 + .02, .45, '#2b2f31', { bottom: 1 });
+    if (b.ax === 'x') { const w = b.flip ? ([x, y, z]) => [b.x0 + y, b.y1 - x, z] : ([x, y, z]) => [b.x1 - y, b.y0 + x, z], nn = b.flip ? n => [n[1], -n[0], n[2]] : n => [-n[1], n[0], n[2]]; for (const f of m.f) { f.v = f.v.map(w); if (f.n) f.n = nn(f.n); } } }   // v36: parked along x, nose to the E (flip = nose to the W)
   return facesMesh(m.f); }
 const bsRooms = () => Object.entries(BS_ROOM).map(([k, r]) => ({ n: k, x0: r.x0, x1: r.x1, y0: BS.hy0, y1: BS.hy1 }));
 function bsWhere(p) { for (const k in BS_ROOM) if (p.y > 0 && p.y < 4 && p.x > BS_ROOM[k].x0 && p.x < BS_ROOM[k].x1) { const s = k !== 'ST' && rdS(k); return 'ฐาน · ' + (k === 'ST' ? 'คลัง' : s && s.b ? BB[s.b].n : 'ห้องว่าง'); }
@@ -8345,22 +8365,21 @@ function rdStart(night) { const c = CST; if (!RI_ORIG) { RI_ORIG = Object.assign
   RD = { hum: bnIs() ? 1 : 0, caps: [], on: 1, night: !!night, map0: MAP_ID === 'base' ? 'wh' : MAP_ID, t: 0, guards: [], segs: [], q: [], wi: 0, wt: 7, n: rdTotal(), dead0: 0, lost: [], fixed: 0, used: {}, done: 0, doneT: 0, inT: 0, hitT: {}, kills: 0, total: rdTotal() };
   RUN.on = 1; RUN.raid = 1; RUN.site = Object.assign({}, siteById('base'), { map: 'base', danger: 2, tier: 1, loot: 'grocery' }); MAP_ID = 'base'; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = isDay(c.hour); POWER = bbPower().cap > 0; syncLightUI();
   campBuildRI(); campSave(); campHide(); reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('stingD', .8); }
-const RD_SIDE = { S: 'ถนนหน้าบ้าน', W: 'ทุ่งฝั่งซ้าย', E: 'ทุ่งฝั่งขวา', N: 'หลังบ้าน' };
-function rdReset() { const p = player, c = CST, W2 = rdOut(), post = [[16.4, -10.4], [4, -10.4], [25.6, -10.9]], tw = BS_YARD.T;
-  if (RD.night) { p.x = 13.75; p.y = -1.6; } else { p.x = 18.2; p.y = -7.5; } p.face = -Math.PI / 2; CAM.x = p.x; CAM.y = p.y; RD.guards = [];
+function rdReset() { const p = player, c = CST, W2 = rdOut(), post = BSX.post, tw = BS_YARD.T;
+  [p.x, p.y, p.face] = RD.night ? BSX.night : BSX.day; CAM.x = p.x; CAM.y = p.y; RD.guards = [];
   if (c.base.rdAm) { for (const id in c.base.rdAm) c.store[id] = (c.store[id] || 0) + c.base.rdAm[id]; delete c.base.rdAm; }   // a reload in the middle of the fight: what the guards had not fired yet
   const arm = (m, own) => { const g = { m, name: m.name, hp: m.hp, z: 0, lay: 0, face: -Math.PI / 2, stance: 'stand', aim: 0, aimLvl: 2, aimPitch: 0, recoil: 0, moving: 0, act: null, torchT: 0, batt: 1, flash: !POWER && !DAY, grab: null, dead: 0, weapon: 'bat', mag: 0, res: 0, cd: rnd(.2, 1), aimT: 0, scan: 0, sk: skPow(m, 'gun'), am: null };
     if (!c.base.noAm && !own) { const L2 = Object.keys(c.store).filter(id => /^ammo_round_/.test(id) && c.store[id] >= 3).sort((a, b) => c.store[b] - c.store[a]), id = L2[0]; if (id) { const n = Math.min(id === 'ammo_round_12ga' ? 8 : 14, c.store[id]); bbTake(id, n); g.am = id; g.weapon = id === 'ammo_round_12ga' ? 'shotgun' : 'pistol'; g.mag = Math.min(n, g.weapon === 'shotgun' ? 6 : 12); g.res = n - g.mag; g.n0 = n; } } return g; };
   W2.gr.forEach((m, i) => { const g = arm(m); [g.x, g.y] = g.post = post[i]; RD.guards.push(g); });
   W2.tw.forEach((m, i) => { const g = arm(m); g.tower = 1; g.z = 2.0; g.x = (tw.x0 + tw.x1) / 2 + (i ? .55 : -.55); g.y = tw.y0 + .55; RD.guards.push(g); });
   if (RD.hum) bnReset(); else {
-  const alt = ['W', 'E'][(Math.random() * 2) | 0], N = RD.n; RD.waves = [{ n: Math.round(N * .3), s: ['S'] }, { n: Math.round(N * .3), s: ['S', alt] }, { n: N - 2 * Math.round(N * .3), s: ['S', 'S', alt, 'N'] }].filter(w => w.n > 0); }
+  const alt = ['W', 'E'][(Math.random() * 2) | 0], N = RD.n, fr = BSX.front; RD.waves = [{ n: Math.round(N * .3), s: [fr] }, { n: Math.round(N * .3), s: [fr, alt] }, { n: N - 2 * Math.round(N * .3), s: [fr, fr, alt, fr === 'S' ? 'N' : 'S'] }].filter(w => w.n > 0); }
   kmHelper(arm);   // v34
   if (c.base.rdF && c.base.rdF.length === RD.segs.length) { RD.segs.forEach((s, i) => { s.hp = Math.min(s.max, c.base.rdF[i]); if (s.hp <= 0) { s.hp = 0; s.solid = 0; } }); buildNav(); flowCache.clear(); }   // same reload: a broken fence stays broken
   rdAmmoLeft(); campSave(); skSite(); say(RD.hum ? 'พวกเขามีปืน! หาที่กำบัง แล้วกันไม่ให้ถึงคลัง' : 'ป้องกันบ้าน! ยิงจากในรั้ว อย่าให้พวกมันพังเข้ามาถึงคลัง', 5); if (RD.guest) setTimeout(() => say(`${RD.guest}ที่คุณเคยช่วยไว้ ถือปืนมาช่วยเฝ้าบ้าน`, 4), 5200); }
 function rdWave() { const w = RD.waves[RD.wi++], day = CST.day; for (let i = 0; i < w.n; i++) { const r = Math.random(); RD.q.push({ t: i * rnd(1.2, 2.6), s: w.s[i % w.s.length], type: r < clamp(.06 + day * .008, 0, .2) ? 'fast' : r < .16 + day * .004 ? 'crawler' : 'walker' }); }
-  const L2 = [...new Set(w.s)].map(s => RD_SIDE[s]); say(`ระลอกที่ ${RD.wi}/${RD.waves.length}: เสียงมาจาก${L2.join(' และ ')}`, 4); sfx('stingD', .6); }
-function rdSpawn(q) { if (q.hum) return bnSpawn(q); const p = { S: [rnd(3, 27), rnd(-18.4, -17.4)], W: [rnd(-11.4, -10.4), rnd(-10, 3)], E: [rnd(33.2, 34.4), rnd(-10, 3)], N: [rnd(1, 22), rnd(12, 13)] }[q.s];   // walks in from the dark edge of the scene, never out of thin air (07 ฉ5)
+  const L2 = [...new Set(w.s)].map(s => BSX.side[s]); say(`ระลอกที่ ${RD.wi}/${RD.waves.length}: เสียงมาจาก${L2.join(' และ ')}`, 4); sfx('stingD', .6); }
+function rdSpawn(q) { if (q.hum) return bnSpawn(q); const A = BSX.spawn[q.s], p = [rnd(A[0], A[1]), rnd(A[2], A[3])];   // walks in from the dark edge of the scene, never out of thin air (07 ฉ5)
   const z = addZ({ x: p[0], y: p[1], lay: 0, face: 0, type: q.type, state: 'investigate', goal: Math.random() < .35 ? 'store' : 'me' }); if (z) { z.tx = player.x; z.ty = player.y; z.tlay = 0; z.giveUp = 99; } }
 const rdAlive = () => zombies.reduce((a, z) => a + (z.state !== 'dead' ? 1 : 0), 0);
 function rdFenced(a, b) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < 1e-3) return false; for (const s of RD.segs) if (s.hp > 0 && s.lv >= 2) { const t = rayBox(a.x, a.y, dx / d, dy / d, s); if (t !== null && t < d) return true; } return false; }
@@ -8370,14 +8389,14 @@ function rdZ(z, dt, dp, sees) { z.herd = null; z.giveUp = 99; z.rt = (z.rt || 0)
   if (z.rt <= 0) { z.rt = .5; let bd = sees ? dp : 12, g = null; for (const o of RD.hum ? RD.guards.concat(zombies.filter(bnLive)) : RD.guards) { if (o.dead || o.tower) continue; const d = Math.hypot(o.x - z.x, o.y - z.y); if (d < bd && (d < 4 || los(0, z, o))) { bd = d; g = o; } } z.gt = g; }
   if (z.gt) { const g = z.gt, d = Math.hypot(g.x - z.x, g.y - z.y); if (d < .92 && !rdFenced(z, g)) { z.state = 'gclaw'; z.t = 0; return 1; } if (z.state === 'hunt') z.lost = 0; return g; }
   if (sees || z.state === 'hunt' && (z.lost || 0) < 3) return null; z.state = 'investigate';
-  if (z.goal === 'store' || bsInHouse(z.x, z.y) && z.x > 19.4) { const r = BS_ROOM.ST; if (z.x > r.x0 && z.x < r.x1 && z.y > 0 && z.y < 3.2 && Object.keys(CST.store).length) { rdEat(z, dt); return 1; } return RD_STORE; }
+  if (z.goal === 'store' || bsInHouse(z.x, z.y) && bsInST(z, .1)) { if (bsInST(z, 0, .8) && Object.keys(CST.store).length) { rdEat(z, dt); return 1; } return RD_STORE; }
   return player; }
-function rdEat(z, dt) { z.face = Math.atan2(3.4 - z.y, 20.5 - z.x); z.eat = (z.eat || 0) + dt; if (!RD.stMsg) { RD.stMsg = 1; say('พวกมันเข้าถึงคลังแล้ว! ไล่ออกไปก่อนของจะพังหมด', 4); sfx('stingF', .7); }
+function rdEat(z, dt) { z.face = Math.atan2(BSX.eat[1] - z.y, BSX.eat[0] - z.x); z.eat = (z.eat || 0) + dt; if (!RD.stMsg) { RD.stMsg = 1; say('พวกมันเข้าถึงคลังแล้ว! ไล่ออกไปก่อนของจะพังหมด', 4); sfx('stingF', .7); }
   if (z.eat > 10) { z.eat = 0; const id = takeFrom(CST.store, () => Math.random() < .35) || takeFrom(CST.store, () => true); if (id) { RD.lost.push(id); sfx('clang', .5); say('ของในคลังเสียหาย: ' + itm(id).th, 2); } } }
 function rdClaw(z) { const g = z.gt; if (!g || g.dead) { z.state = 'investigate'; z.t = 0; return; } z.face = Math.atan2(g.y - z.y, g.x - z.x); if (z.t < .6) return; z.state = 'investigate'; z.t = 0;
   if (Math.hypot(g.x - z.x, g.y - z.y) > 1.1) return; if (g.hum) return bnHurt(g, .5, 'zed'); const k = skTr(g.m, 'clumsy') ? 1.2 : 1; g.hp -= rnd(6, 12) * k; g.hurt = 1; sfx('hurt', .35); for (let i = 0; i < 5; i++) blood.push({ x: g.x, y: g.y, z: 1.2, vx: rnd(-1, 1), vy: rnd(-1, 1), vz: rnd(0, 2), life: .6 });
   if (g.hp <= 0) { g.dead = 1; g.aim = 0; g.act = null; say(`${g.name} ล้มลง!`, 3.5); sfx('stingF', .7); } }
-function rdBang(z, b) { b.hp--; RD.hitT[b.seg] = RD.t; sfx('doorBang', .7); if (b.hp > 0) return; b.hp = 0; b.solid = 0; sfx('kick', 1); fxSpawn('poof', (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, .2, { scale: 1.3 }); shake = Math.max(shake, 4); say(b.gate ? 'ประตูรั้วพัง!' : `รั้ว${{ S: 'ด้านหน้า', N: 'ด้านหลัง', W: 'ฝั่งซ้าย', E: 'ฝั่งขวา' }[b.side]}พัง!`, 3); buildNav(); flowCache.clear(); }
+function rdBang(z, b) { b.hp--; RD.hitT[b.seg] = RD.t; sfx('doorBang', .7); if (b.hp > 0) return; b.hp = 0; b.solid = 0; sfx('kick', 1); fxSpawn('poof', (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, .2, { scale: 1.3 }); shake = Math.max(shake, 4); say(b.gate ? 'ประตูรั้วพัง!' : `รั้ว${b.side === BSX.front ? 'ด้านหน้า' : { W: 'ฝั่งซ้าย', E: 'ฝั่งขวา' }[b.side] || 'ด้านหลัง'}พัง!`, 3); buildNav(); flowCache.clear(); }
 // ---------- guards ----------
 function rdKill(z, g) { if (z.hum) return bnHurt(z, 3, 'guard'); z.state = 'dead'; z.t = 0; z.downFace = z.downFace || Math.atan2(z.y - g.y, z.x - g.x); RD.kills++; if (player.grab === z) { player.grab = null; player.struggle = 0; } bleed(z, 26, true); sfx('skull', .5); decals.push({ x: z.x + Math.cos(z.downFace) * .6, y: z.y + Math.sin(z.downFace) * .6, z: 0, lay: 0, r: rnd(.3, .45) }); }
 function rdHit(z, g, n, head, stg = .65) { if (z.hum) return bnHurt(z, n, 'guard', head && Math.random() < .4); z.gdmg = (z.gdmg || 0) + n; bleed(z, 8); if (head || z.gdmg >= 3) return rdKill(z, g); sfx('hitFlesh', .4); if (z.state === 'grab') releaseGrab(); if (['down', 'rise', 'lie'].includes(z.state)) return; const a = Math.atan2(z.y - g.y, z.x - g.x); z.kb = [Math.cos(a) * .7, Math.sin(a) * .7]; z.slow = 2.5; if (z.type !== 'crawler' && Math.random() < stg) { z.state = 'stagger'; z.t = 0; } }
@@ -8404,7 +8423,7 @@ function rdWalk(g, tx, ty, dt, stop) { const d0 = Math.hypot(tx - g.x, ty - g.y)
 // ---------- E in the yard: mend the fence, go back inside when it is over ----------
 const rdSegD = (b, p) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
 function rdSegNear() { const p = player; if (p.onTop) return null; let best = null, bd = 1.0; for (const b of RD.segs) { if (b.hp > b.max * .92) continue; const d = rdSegD(b, p); if (d < bd) { bd = d; best = b; } } return best; }
-function rdUse() { const p = player; if (RD.done && campAtExit()) { rdFinish(); return true; } const b = rdSegNear(); if (!b) return false; const cost = b.hp > 0 ? 1 : 2;
+function rdUse() { const p = player; if (RD.done && mvYardTrunk()) return true; if (RD.done && campAtExit()) { rdFinish(); return true; } const b = rdSegNear(); if (!b) return false; const cost = b.hp > 0 ? 1 : 2;
   if (bbParts() < cost) { say('ไม่มีชิ้นส่วนเหลือในคลังสำหรับซ่อมรั้ว', 2); return true; } if (b.hp <= 0 && zombies.some(z => z.state !== 'dead' && rdSegD(b, z) < .7)) { say('พวกมันยืนขวางช่องอยู่ ไล่ออกไปก่อน', 2); return true; }
   p.stance = 'stand'; p.face = Math.atan2((b.y0 + b.y1) / 2 - p.y, (b.x0 + b.x1) / 2 - p.x); startAct('fix', 2.8 / (1 + .18 * skBest('carpentry')), { seg: b, cost }); sfx('craftH', .8); return true; }
 function rdFixed(a) { const b = a.seg; if (b.hp <= 0 && (zombies.concat(RD.guards, [player]).some(z => z.state !== 'dead' && rdSegD(b, z) < .22))) { say('มีอะไรขวางช่องรั้วอยู่', 1.6); return; } if (!bbPay(a.cost)) return; b.hp = Math.min(b.max, Math.round(b.hp + b.max * .5)); RD.fixed++; if (!b.solid) { b.solid = 1; buildNav(); flowCache.clear(); } sfx('craftH', .8); noise(player, 6); say(`ซ่อมรั้วแล้ว ${Math.round(b.hp / b.max * 100)}%`, 1.6); }
@@ -8420,9 +8439,9 @@ function rdTick(dt) { const c = CST, p = player; if (!c || p.dead) return; RD.t 
 function rdAmmoLeft() { const k = {}; for (const o of RD.guards) if (o.am) k[o.am] = (k[o.am] || 0) + o.mag + o.res; CST.base.rdAm = k; }
 const rdRemain = () => rdAlive() + RD.q.length + RD.waves.slice(RD.wi).reduce((a, w) => a + w.n, 0);
 const rdFencePc = () => RD.segs.length ? Math.round(RD.segs.reduce((a, b) => a + b.hp / b.max, 0) / RD.segs.length * 100) : 0;
-function rdObjective() { if (RD.done) return 'ปลอดภัยแล้ว · กลับเข้าบ้านทางแสงเขียว (E)'; if (RD.hum) return bnObjective(); if (player.hp < 30) return 'บาดเจ็บหนัก: ถอยเข้าบ้าน ปิดประตู พันแผล (B)'; const b = rdSegNear(); if (b && !player.act) return `ซ่อมรั้ว ${Math.round(b.hp / b.max * 100)}% (E) · ใช้ชิ้นส่วน ${b.hp > 0 ? 1 : 2} แต้ม`; return !RD.wi ? 'ฝูงกำลังมา: เลือกจุดยืนหลังรั้วหน้าบ้าน' : 'ป้องกันบ้าน: อย่าให้ถึงคลัง'; }
+function rdObjective() { if (RD.done && mvAtTrunk()) return `ท้ายรถ: ย้ายของทั้งหมดเข้าคลัง (E) · ${bbNum(trKg())} กก.`; if (RD.done) return 'ปลอดภัยแล้ว · กลับเข้าบ้านทางแสงเขียว (E)'; if (RD.hum) return bnObjective(); if (player.hp < 30) return 'บาดเจ็บหนัก: ถอยเข้าบ้าน ปิดประตู พันแผล (B)'; const b = rdSegNear(); if (b && !player.act) return `ซ่อมรั้ว ${Math.round(b.hp / b.max * 100)}% (E) · ใช้ชิ้นส่วน ${b.hp > 0 ? 1 : 2} แต้ม`; return !RD.wi ? 'ฝูงกำลังมา: เลือกจุดยืนหลังรั้วหน้าบ้าน' : 'ป้องกันบ้าน: อย่าให้ถึงคลัง'; }
 const rdHudLine = () => RD.hum ? bnHudLine() : `ระลอก ${RD.wi}/${RD.waves.length} · ซอมบี้เหลือ ${rdRemain()} · รั้ว ${RD.segs.length ? rdFencePc() + '%' : 'ไม่มี'} · ชิ้นส่วน ${bbParts()}${RD.lost.length ? ` · ของในคลังเสีย ${RD.lost.length}` : ''}`;
-function rdTarget() { if (RD.done) return [13.75, -.9]; if (RD.hum && bnTarget()) return bnTarget(); let b = null; for (const s of RD.segs) if (RD.hitT[s.seg] > RD.t - 5 && (!b || s.hp / s.max < b.hp / b.max)) b = s; if (b && b.hp / b.max < .7) return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; const p = player, near = zombies.filter(z => z.state !== 'dead').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)), z = near.find(z => bsInHouse(z.x, z.y)) || (rdRemain() <= 3 ? near[0] : null); return z ? [z.x, z.y] : null; }
+function rdTarget() { if (RD.done) { const m = bsMid(), n = BSX.exit.n; return [m[0] + n[0] * .7, m[1] + n[1] * .7]; } if (RD.hum && bnTarget()) return bnTarget(); let b = null; for (const s of RD.segs) if (RD.hitT[s.seg] > RD.t - 5 && (!b || s.hp / s.max < b.hp / b.max)) b = s; if (b && b.hp / b.max < .7) return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; const p = player, near = zombies.filter(z => z.state !== 'dead').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)), z = near.find(z => bsInHouse(z.x, z.y)) || (rdRemain() <= 3 ? near[0] : null); return z ? [z.x, z.y] : null; }
 function rdHud() { const T = performance.now() / 1000; g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '600 13px system-ui,"Noto Sans Thai",sans-serif';
   for (const b of RD.segs) { if (!(RD.hitT[b.seg] > RD.t - 4) || b.hp <= 0) continue; const s = P((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.z1 + .25); if (s[0] < 0 || s[0] > W || s[1] < 0 || s[1] > H) continue; const k = b.hp / b.max; g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(s[0] - 27, s[1] - 4, 54, 8); g.fillStyle = k > .5 ? '#d8b45a' : '#e0584a'; g.fillRect(s[0] - 26, s[1] - 3, 52 * k, 6); }   // only pieces being torn at right now
   for (const o of RD.guards) { const s = P(o.x, o.y, o.z + (o.dead ? .6 : 2.0)); if (s[0] < -40 || s[0] > W + 40 || s[1] < 40 || s[1] > H - 100) continue; const t = o.dead ? `${o.name} หมดสติ` : o.name, tw = g.measureText(t).width; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(s[0] - tw / 2 - 6, s[1] - 22, tw + 12, 19); g.fillStyle = o.dead ? '#e0584a' : '#bfe0c4'; g.fillText(t, s[0], s[1] - 20); if (!o.dead) { g.fillStyle = '#1a1a1a'; g.fillRect(s[0] - 24, s[1] - 2, 48, 5); g.fillStyle = o.hp > 40 ? '#6fcf8a' : '#e0584a'; g.fillRect(s[0] - 23, s[1] - 1, 46 * clamp(o.hp / 100, 0, 1), 3); } }
@@ -8436,7 +8455,7 @@ function rdFinish() { const c = CST, b = c.base, lines = []; running = false; ca
   if (shot) lines.push(`เวรยามใช้กระสุนไป ${shot} นัด`); for (const o of dn) { if (Math.random() < .35 - .06 * skBest('firstaid')) { o.m.hp = 0; lines.push(`${o.name} ทนพิษบาดแผลไม่ไหว`); } else { o.m.hp = 10; lines.push(`${o.name} หมดสติ แต่ช่วยกลับมาได้ (พลังชีวิตเหลือ 10)`); } }
   const br = RD.segs.filter(s => s.hp <= 0).length; if (br) { const need = br * 2; if (bbPay(need)) lines.push(`รั้วพัง ${br} ช่วง ช่วยกันปะคืนแล้ว ใช้ชิ้นส่วน ${need} แต้ม`); else { const f = b.s.FN; if (f.st === 'a' && f.lv > 1) { f.lv--; lines.push(`รั้วพัง ${br} ช่วง ชิ้นส่วนไม่พอปะ รั้วลดลงหนึ่งระดับ`); } else if (f.st === 'a') { f.st = 'x'; f.was = f.lv; delete f.lv; lines.push(`รั้วพัง ${br} ช่วง ชิ้นส่วนไม่พอปะ ต้องซ่อมรั้วที่แท็บฐาน`); } } }
   if (RD.lost.length) { const k = {}; for (const id of RD.lost) k[id] = (k[id] || 0) + 1; lines.push('ของในคลังเสียหาย: ' + Object.entries(k).map(([id, n]) => itm(id).th + (n > 1 ? ' x' + n : '')).join(', ')); } else if (!RD.hum) lines.push('ของในคลังไม่เสียหายเลย');
-  if (!RD.hum && RD.inT > 25 && Math.random() < .5) { const R2 = ['A', 'B', 'C', 'D', 'E'].filter(id => b.s[id].st === 'a' && b.s[id].b !== 'bed'); if (R2.length) { const id = R2[(Math.random() * R2.length) | 0], s = b.s[id]; bbFree(id); lines.push(`${BB[s.b].n}พังเสียหาย ต้องซ่อม`); s.st = 'x'; s.was = s.lv; delete s.lv; } }
+  if (!RD.hum && RD.inT > 25 && Math.random() < .5) { const R2 = bbIds.filter(id => !BB_SLOT[id].out && !BB_SLOT[id].porch && b.s[id].st === 'a' && b.s[id].b !== 'bed'); if (R2.length) { const id = R2[(Math.random() * R2.length) | 0], s = b.s[id]; bbFree(id); lines.push(`${BB[s.b].n}พังเสียหาย ต้องซ่อม`); s.st = 'x'; s.was = s.lv; delete s.lv; } }
   const kids = c.members.filter(m => !m.away && !RD.guards.some(o => o.m === m)); if (!RD.hum && RD.inT > 25 && kids.length && Math.random() < .5) { const m = kids[(Math.random() * kids.length) | 0]; m.hp -= 25; lines.push(`${m.name} บาดเจ็บตอนพวกมันเข้ามาในบ้าน (-25)`); }
   for (const m of c.members) m.morale = clamp(m.morale + (RD.hum && Object.keys(RD.stolen).length ? -3 : dn.length ? 1 : 5), 0, 100); skRaid(lines); b.raid = 0; b.fight = 0; delete b.rdN; delete b.rdF; delete b.raidE; delete b.rdAm; const hu = RD.hum; if (hu) bnClear(); rdDead(lines); c.stats.raids = (c.stats.raids || 0) + 1; campLog(`วันที่ ${c.day}: ${hu ? 'ไล่โจรออกจากฐานได้' : 'ป้องกันฐานจากฝูงซอมบี้ได้'}`);
   c.inSite = 0; RUN.on = 0; RUN.site = null; rdOff(); campRestoreRI(); reset(); running = false; sfx('qDone', .6); campSave(); CP_TAB = 'home'; campShow('base'); campReport(hu ? 'โจรถอยไปแล้ว' : 'ฝูงซอมบี้ถอยไปแล้ว', lines); if (hu && b.cap) { const q = document.querySelector('#cp .rep:last-child button'); if (q) q.addEventListener('click', bnJudge); } }
@@ -8761,7 +8780,7 @@ function mgDo(a, k) { const c = CST; if (a === 'opt') { const [o, i] = k.split('
 function mgFish(pier) { const c = CST, l = skOf(c.me, 'fishing'), S = { n: 0, h0: c.hour, d0: c.day, by: {}, stop: '' }; if (c.hour < 5 || c.hour >= 21) return campToast('ดึกเกินไปแล้ว'); if (!pier && !bbHours(1)) return; campSave();
   const C = { id: 'fish', prof: l, o: { rod: mgRodOk() ? 1 : 0, bait: l >= 3 && (pier || MG_O.bait) ? 1 : 0, pier }, title: pier ? 'ตกปลาที่ท่าเรือ' : 'ตกปลา', closeT: 'พอแล้ว',
     onEnd(r) { const out = []; campAdvance(MG.time * MG_FISH_T, false); if (c.hp <= 0) { MG.close(); campDie('หมดแรงริมน้ำ', 'ร่างกายที่หิวและกระหายทนไม่ไหว'); return; }
-      if (r.ok) { const n = [1, 1, 2, 3][r.tier] + (r.grade === 'S' ? 1 : 0); let k = n; if (pier) { k = 0; for (let i = 0; i < n; i++) { const t = Object.assign({}, c.bag); t.food_fresh_fish = (t.food_fresh_fish || 0) + 1; if (!campPack(t)) break; c.bag = t; k++; } } else c.store.food_fresh_fish = (c.store.food_fresh_fish || 0) + n; S.n += k; S.by[MG.FISH[r.tier]] = (S.by[MG.FISH[r.tier]] || 0) + 1; out.push(`ได้${itm('food_fresh_fish').th} ${k} มื้อ` + (k < n ? ' (กระเป๋าเต็ม)' : '')); if (k < n) S.stop = 'กระเป๋าเต็มแล้ว'; }
+      if (r.ok) { const n = [1, 1, 2, 3][r.tier] + (r.grade === 'S' ? 1 : 0); let k = n; if (pier) { k = 0; for (let i = 0; i < n; i++) { const t = Object.assign({}, c.bag); t.food_fresh_fish = (t.food_fresh_fish || 0) + 1; if (!campFits(t)) break; c.bag = t; k++; } } else c.store.food_fresh_fish = (c.store.food_fresh_fish || 0) + n; S.n += k; S.by[MG.FISH[r.tier]] = (S.by[MG.FISH[r.tier]] || 0) + 1; out.push(`ได้${itm('food_fresh_fish').th} ${k} มื้อ` + (k < n ? ' (กระเป๋าเต็ม)' : '')); if (k < n) S.stop = 'กระเป๋าเต็มแล้ว'; }
       if (!isDay(c.hour) && Math.random() < .2) { c.hp = Math.max(1, c.hp - 6); S.stop = 'มีเงาเดินโซเซเลียบหาดมา คุณรีบเก็บของหนี ล้มถลอก พลังชีวิต -6'; } if (c.hour >= 21 || c.day !== S.d0) S.stop = S.stop || 'ดึกเกินไปแล้ว'; if (S.stop) out.push(S.stop); out.push(`ตอนนี้ ${hhmm(c.hour)} · อิ่ม ${Math.round(c.hunger)}% · น้ำ ${Math.round(c.thirst)}% · รวม ${S.n} มื้อ`); campSave(); return out; },
     more: () => S.stop ? '' : 'ตกต่อ', onClose() { if (c.dead) return; const L = [S.n ? 'ได้ปลา: ' + Object.entries(S.by).map(([n, k]) => n + (k > 1 ? ' x' + k : '')).join(', ') + ` (รวม ${S.n} มื้อ)` : 'ไม่ได้ปลากลับมาเลย']; if (S.n) campLog(`วันที่ ${c.day}: ตกปลาได้ ${S.n} มื้อ`); if (!pier) bbAsk(L); campSave(); campRender(); campReport(pier ? 'ตกปลาที่ท่าเรือ' : 'กลับจากตกปลา', L); } }; if (pier) MG.start(Object.assign(C, { sub: mgLvTxt('fishing', l) + ' · ' + (C.o.bait ? 'กุ้งฝอย' : 'ไส้เดือน') + ' · ' + (C.o.rod ? 'คันเบ็ดอย่างดี' : 'คันไม้ไผ่'), info: ['เวลาเดินตามที่เล่นจริง (1 วินาที = 2 นาทีในเกม) ปลาที่ได้เข้ากระเป๋า'], goT: 'หย่อนเบ็ด' })); else MG.run(C); }
 // ---------- cooking ----------
@@ -8870,9 +8889,9 @@ window.qsDone = function () { if (!QS_RUN) return; const R0 = QS_RUN; QS_RUN = n
   const L = qsBagFit(); campAdvance(QS_HOLD, false); if (c.hp <= 0) return campDie('หมดแรง', 'ร่างกายที่หิวและกระหายทนไม่ไหว'); campSave();
   if (R0.home) { CP_TAB = 'home'; campShow('base'); } else campShow('map'); if (L.length) campReport('กระเป๋าเต็ม', L); };
 // an event can hand over more than the bag holds: the rest waits where you hid it and comes home with you
-function qsBagFit() { const c = CST, L = []; let g0 = 60; while (Object.keys(c.bag).length && !campPack(c.bag) && g0-- > 0) { const W0 = Object.keys(QS_AT), ar = i => itSize(i)[0] * itSize(i)[1], id = Object.keys(c.bag).sort((a, b) => W0.includes(a) - W0.includes(b) || ar(b) - ar(a))[0];   // the biggest thing goes first, what a story waits for goes last
+function qsBagFit() { const c = CST, L = []; let g0 = 60; while (Object.keys(c.bag).length && !campFits(c.bag) && g0-- > 0) { const W0 = Object.keys(QS_AT), ar = i => campPack(c.bag) ? itKg(i) : itSize(i)[0] * itSize(i)[1], id = Object.keys(c.bag).sort((a, b) => W0.includes(a) - W0.includes(b) || ar(b) - ar(a))[0];   // the biggest thing goes first, what a story waits for goes last
      c.bag[id]--; if (!(c.bag[id] > 0)) delete c.bag[id]; c.qcache[id] = (c.qcache[id] || 0) + 1; }
-  const k = Object.entries(c.qcache); if (g0 < 60 && k.length) L.push('ใส่กระเป๋าไม่พอ ซ่อนไว้ข้างทางก่อน: ' + k.map(([i, n]) => itm(i).th + (n > 1 ? ' x' + n : '')).join(', '), 'พอกลับถึงฐาน เพื่อนจะช่วยกันไปขนเข้าคลังให้'); return L; }
+  if (g0 < 60) mvCacheCar(L); const k = Object.entries(c.qcache); if (g0 < 60 && k.length) L.push('ใส่กระเป๋าไม่พอ ซ่อนไว้ข้างทางก่อน: ' + k.map(([i, n]) => itm(i).th + (n > 1 ? ' x' + n : '')).join(', '), 'พอกลับถึงฐาน เพื่อนจะช่วยกันไปขนเข้าคลังให้'); return L; }
 function qsHome(lines) { const c = CST, k = Object.entries(c.qcache || {}); if (!k.length) return; for (const [i, n] of k) c.store[i] = (c.store[i] || 0) + n; c.qcache = {}; lines.push('ขนของที่ซ่อนไว้ข้างทางเข้าคลัง: ' + k.map(([i, n]) => itm(i).th + (n > 1 ? ' x' + n : '')).join(', ')); }
 // arriving at a story place: the chapter opens by itself, otherwise the map says what is missing
 function qsArrive(s) { const c = CST, v = c.sites[s.id] = c.sites[s.id] || { n: 0 }; v.n++; const L = qsBagFit(); campSave(); const q = qsOpenAt(s.id); if (q) return qsPlay(q); campShow('map'); if (L.length) campReport('กระเป๋าเต็ม', L);
@@ -8918,7 +8937,7 @@ function qwQuest() { const c = CST, L = qwList(), S = L.find(q => q.id === QW.se
   const R = $('cpR'); if (!S) { R.innerHTML = '<h2>รายละเอียด</h2><p>เมื่อเจอเรื่องใหม่ รายละเอียดจะอยู่ตรงนี้</p>'; return; }
   const tag = `<span class="bbT" style="background:${QC[S.c][1]}">${QC[S.c][0]}</span>`;
   if (!S.e) { R.innerHTML = `<h2>${esc2(S.n)}</h2>${tag}` + (S.id === '_req' ? `<p>${esc2(c.req.by)}กลัวว่าของจะไม่พอ อยากได้${esc2(c.req.th)}มาไว้ในคลัง</p><h3>สิ่งที่ต้องทำ</h3>${qwObj([{ t: `เอา${c.req.th}กลับมาที่ฐาน` }])}<h3>รางวัล</h3><p>${esc2(c.req.by)}มีกำลังใจขึ้นและสนิทกับคุณมากขึ้น</p>`
-    : S.id === '_raid' ? `<p>${bnIs() ? 'วิทยุดักฟังได้ว่ามีคนติดอาวุธคุยกันเรื่องของในบ้านพักริมทุ่ง' : 'วิทยุจับสัญญาณได้ว่าฝูงใหญ่กำลังมุ่งมาทางบ้านพักริมทุ่ง'}</p><h3>สิ่งที่ต้องทำ</h3>${qwObj([{ t: 'กลับไปที่ฐาน', ok: c.at === 'base' }, { t: bnIs() ? 'สู้ จ่าย เจรจา หรือหลบ เลือกได้ตอนพวกเขามาถึง' : 'ตั้งรับหรือซ่อนตัวจนกว่าฝูงจะผ่านไป' }])}` : `<p>${esc2(S.m.name)}ออกไปหาของแล้วยังไม่กลับ อาจหลบอยู่ที่ไหนสักแห่ง รอดูอีกไม่กี่วัน ตอนนี้ยังออกไปตามเองไม่ได้</p>`); return; }
+    : S.id === '_raid' ? `<p>${bnIs() ? 'วิทยุดักฟังได้ว่ามีคนติดอาวุธคุยกันเรื่องของในฐานเรา' : 'วิทยุจับสัญญาณได้ว่าฝูงใหญ่กำลังมุ่งมาทางฐานเรา'}</p><h3>สิ่งที่ต้องทำ</h3>${qwObj([{ t: 'กลับไปที่ฐาน', ok: c.at === 'base' }, { t: bnIs() ? 'สู้ จ่าย เจรจา หรือหลบ เลือกได้ตอนพวกเขามาถึง' : 'ตั้งรับหรือซ่อนตัวจนกว่าฝูงจะผ่านไป' }])}` : `<p>${esc2(S.m.name)}ออกไปหาของแล้วยังไม่กลับ อาจหลบอยู่ที่ไหนสักแห่ง รอดูอีกไม่กี่วัน ตอนนี้ยังออกไปตามเองไม่ได้</p>`); return; }
   const { e, st, q } = S, h = st.hist || [], last = h[h.length - 1], D = !q && !/^done/.test(st.status) && qsDraftCh(e, st.ch), items = (c.qi || []).filter(x => x.q === e.id && !x.used), here = q && q.open && c.at === (q.site || {}).id && !qwSite();
   R.innerHTML = `<h2>${esc2(e.title_th)}</h2>${tag}${q ? `<span class="bbT">บทที่ ${q.ch.n} ${esc2(q.ch.title_th)}</span>${q.ch.draft ? '<span class="bbT" style="background:#a4703a">บทร่าง (ทดลอง)</span>' : ''}` : ''}
     ${last ? `<p>${esc2(last.x)}</p>` : `<p class="bbHint">ผ่านมาแล้วก่อนมีสมุดบันทึกเรื่องราว</p>`}
@@ -9113,14 +9132,14 @@ const bnGive = L => { for (const [id, n] of L || []) CST.store[id] = (CST.store[
 function bnReset() { const b = CST.base, n = RD.n, R0 = ['pistol', 'bat', 'bat', 'pistol', 'bat', 'shotgun', 'pistol'], W0 = Math.random() < .5 ? -1 : 1; RD.waves = []; RD.caps = []; RD.stolen = b.bnS || {}; RD.cap0 = b.bnC || 0; RD.me = 0; RD.out = 0; RD.brk = 0; RD.tot = n;
   if (b.bnH) { bnGive(b.bnH); delete b.bnH; }   // a reload in the middle: what was in their hands is back on the shelf
   RD.q = Array.from({ length: n }, (_, i) => ({ t: i ? 2 + i * 1.1 + (i > 4 ? 14 : 0) : 3 + Math.min(n, 5) * 1.1, hum: 1, i, wp: R0[i % 7], side: i > 4 ? 'N' : W0 < 0 ? 'L' : 'R' })); if (b.bnTk) RD.q.forEach(q => q.t *= .4); }
-function bnSpawn(q) { const p = { L: [-10.8, rnd(-16.8, -14)], R: [33.8, rnd(-16.8, -14)], N: [rnd(3, 20), 12.6] }[q.side];   // from the dark ends of the road or the field behind, never out of thin air (07 ฉ5)
+function bnSpawn(q) { const X = BSX, p = { L: [X.ends[0] + .4, rnd(...X.bnY)], R: [X.ends[1] - .4, rnd(...X.bnY)], N: [rnd(X.bnBack[0], X.bnBack[1]), X.bnBack[2]] }[q.side];   // from the dark ends of the road or the field behind, never out of thin air (07 ฉ5)
   const z = addZ({ x: p[0], y: p[1], lay: 0, face: 0, type: 'walker', state: 'hum', hum: 1, lead: q.i === 0 ? 1 : 0, bhp: q.i === 0 ? 125 : rnd(80, 108), role: q.wp === 'bat' ? 'bat' : 'gun', weapon: q.wp, mag: q.wp === 'shotgun' ? 4 : 9, res: q.wp === 'shotgun' ? 4 : 9, stance: 'stand', aim: 0, aimLvl: 2, aimPitch: 0, recoil: 0, moving: 0, act: null, torchT: 0, batt: 1, flash: !POWER && !DAY, cd: rnd(.5, 1.5), scan: 0, ph: 'aim', pt: 0, first: 1, goal: 'come', loot: [], slot: q.i, bi: q.i }); if (!z) return;
   if (!RD.hello) { RD.hello = 1; sfx('stingD', .7); say(`โจรมาจากถนนฝั่ง${q.side === 'L' ? 'ซ้าย' : 'ขวา'} อย่าให้ถึงคลัง`, 4); } if (q.side === 'N' && !RD.back) { RD.back = 1; say('มีคนอ้อมมาทางหลังบ้าน!', 3); } }
 const bnFoes = () => [player].concat(RD.guards).filter(o => !o.dead);
 function bnWalk(z, tx, ty, dt, stop, sp) { const d0 = Math.hypot(tx - z.x, ty - z.y); if (d0 < stop || z.act) return d0 < stop; let gx = tx, gy = ty;
   if (!walkClear(0, z, { x: tx, y: ty })) { const d = flow(0, tx, ty)[0], [cx, cy] = cellOf(z.x, z.y); let bv = d[cy * GW + cx]; if (!(bv >= 0)) bv = 1e9; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + ox, ny = cy + oy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue; const v = d[ny * GW + nx]; if (v >= 0 && v < bv) { bv = v; [gx, gy] = cellC(nx, ny); } } }
-  const a = Math.atan2(gy - z.y, gx - z.x), ox = z.x, oy = z.y; z.face += wrapA(a - z.face) * Math.min(1, dt * 9); move(z, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); if (Math.hypot(z.x - ox, z.y - oy) > sp * dt * .3) { z.moving = sp; z.stuck = 0; return false; }
-  const b = blockedBy(z, z.x + Math.cos(a) * .3, z.y + Math.sin(a) * .3); z.stuck = (z.stuck || 0) + dt; if (!b) return false;
+  const a = Math.atan2(gy - z.y, gx - z.x), ox = z.x, oy = z.y; z.face += wrapA(a - z.face) * Math.min(1, dt * 9); move(z, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); const mv = Math.hypot(z.x - ox, z.y - oy); if (mv > sp * dt * .6) { z.moving = sp; z.stuck = Math.max(0, (z.stuck || 0) - dt * (mv > sp * dt * .8 ? 1 : 0)); return false; }
+  const b = blockedBy(z, z.x + Math.cos(a) * .3, z.y + Math.sin(a) * .3); z.stuck = (z.stuck || 0) + dt; if (!(b && b.kind === 'door' && !b.open)) doorEase(z, dt); if (!b) return false;
   if (b.kind === 'door' && !b.open) setDoor(b, 1);
   else if (b.kind === 'fence' && b.hp > 0) { if (z.cd <= 0) { z.cd = .75; z.act = { name: 'swing', t: 0, dur: .6 }; if (z.weapon !== 'bat') z.act.name = 'shove'; b.hp -= 1; rdBang(z, b); if (!RD.pry) { RD.pry = 1; say(b.gate ? 'พวกเขากำลังงัดประตูรั้ว!' : 'พวกเขากำลังพังรั้ว!', 3); } } }
   else if (b.kind === 'window' && !b.broken && z.cd <= 0) { z.cd = .8; glassHit(b, false); }
@@ -9132,17 +9151,18 @@ function bnTick(z, dt) {   // called from the zombie loop (game_raw.js) in place
   if (z.state === 'down') { z.aim = 0; z.act = null; if (z.t > 2.4) { z.state = 'rise'; z.t = 0; } return; }
   if (z.state === 'rise') { z.stance = 'crouch'; if (z.t > .8) { z.state = 'hum'; z.stance = 'stand'; z.downFace = 0; } return; }
   z.state = 'hum'; if (z.act) { z.act.t += dt; if (z.act.t >= z.act.dur) bnActEnd(z); else return; }
-  for (const o of zombies) if (o !== z && bnLive(o)) { const ex = z.x - o.x, ey = z.y - o.y, e = Math.hypot(ex, ey); if (e < .5 && e > 1e-3) move(z, ex / e * (.5 - e) * .4, ey / e * (.5 - e) * .4); }
+  for (const o of zombies) if (o !== z && bnLive(o) && (o.goal === 'leave') === (z.goal === 'leave')) {   // v36: one going out squeezes past one coming in, or they block a door for ever
+    const ex = z.x - o.x, ey = z.y - o.y, e = Math.hypot(ex, ey); if (e < .5 && e > 1e-3) move(z, ex / e * (.5 - e) * .4, ey / e * (.5 - e) * .4); }
   const turn = a => { z.face += wrapA(a - z.face) * Math.min(1, dt * 8); };
-  if (z.goal === 'leave') { z.aim = 0; z.stance = 'stand'; const L = z.x < 11.5, ex = L ? -11.2 : 34.2; if (bnWalk(z, ex, -15.4, dt, .8, z.slow ? 1.5 : 2.5) || z.y < -13 && (z.x < -10.6 || z.x > 33.6)) bnGone(z); return; }
+  if (z.goal === 'leave') { z.aim = 0; z.stance = 'stand'; const [e0, e1] = BSX.ends, ex = z.x < (e0 + e1) / 2 ? e0 : e1; if (bnWalk(z, ex, BSX.road, dt, .8, z.slow ? 1.5 : 2.5) || Math.abs(z.y - BSX.road) < 2.4 && (z.x < e0 + .6 || z.x > e1 - .6)) bnGone(z); return; }
   if ((z.scan -= dt) <= 0) { z.scan = .3; let bs = 1e9; z.tz = null; for (const o of bnFoes().concat(zombies.filter(o => !o.hum && o.state !== 'dead'))) { const d = Math.hypot(o.x - z.x, o.y - z.y), zb = zombies.includes(o); if (zb && d > 5) continue; const lit = DAY || o === player && (o.flash || o.torchT > 0) || rdLit(o), hid = o === player ? (o.stance === 'prone' ? .55 : o.stance === 'crouch' ? .75 : 1) * skHide() : 1; if (d > (lit ? 15 : 8.5) * hid || !los(0, z, o)) continue; const s = d - (zb ? 3 : 0); if (s < bs) { bs = s; z.tz = o; } } if (z.tz) z.lastT = RD.t; }
-  const o = z.tz && !z.tz.dead && z.tz.state !== 'dead' ? z.tz : null, d = o ? Math.hypot(o.x - z.x, o.y - z.y) : 99, inST = z.x > BS_ROOM.ST.x0 && z.y > 0 && z.y < 3.3;
+  const o = z.tz && !z.tz.dead && z.tz.state !== 'dead' ? z.tz : null, d = o ? Math.hypot(o.x - z.x, o.y - z.y) : 99, inST = bsInST(z, 0, .7);
   if (o && d < 1.15 && !rdFenced(z, o) && Math.abs((o.z || 0) - z.z) < .8) { turn(Math.atan2(o.y - z.y, o.x - z.x)); z.aim = 0; z.stance = 'stand'; if (z.cd <= 0 && (o !== player || RD.t > (RD.mt || 0))) { if (o === player) RD.mt = RD.t + .95; z.cd = z.role === 'bat' ? 1.5 : 2; z.act = { name: z.weapon === 'bat' ? 'swing' : 'shove', t: 0, dur: .6, hit: o }; sfx('swing', .6); } return; }   // hands or a club at arm's length; the swing can be backed out of
   if (z.role === 'gun' && o && !inST) return bnGun(z, o, d, dt, turn);
   z.aim = 0; if (z.role === 'bat' && o && d < 5 && !rdFenced(z, o) && !(o.z > 1) && !inST) { z.stance = 'stand'; bnWalk(z, o.x, o.y, dt, .95, 2.2); return; }
-  if (inST) { z.goal = 'loot'; z.stance = 'stand'; if (z.loot.length >= (z.lead ? 3 : 2) || !Object.keys(CST.store).length) { z.goal = 'leave'; if (z.loot.length) bnSay('โจรหนีไปพร้อมของ! หยุดเขาก่อนถึงถนน', 3.5); return; } if (bnWalk(z, RD_STORE.x + (z.slot % 3 - 1) * .7, RD_STORE.y + (z.slot % 2) * .7, dt, .5, 1.6) !== false) { z.face = Math.PI / 2; z.act = { name: 'search', t: 0, dur: 4.5 }; if (!RD.stMsg) { RD.stMsg = 1; say('พวกเขาเข้าถึงคลังแล้ว!', 3); sfx('stingF', .7); } } return; }
+  if (inST) { z.goal = 'loot'; z.stance = 'stand'; if (z.loot.length >= (z.lead ? 3 : 2) || !Object.keys(CST.store).length) { z.goal = 'leave'; if (z.loot.length) bnSay('โจรหนีไปพร้อมของ! หยุดเขาก่อนถึงถนน', 3.5); return; } if (bnWalk(z, RD_STORE.x + (z.slot % 3 - 1) * .7, RD_STORE.y + (z.slot % 2) * .7, dt, .5, 1.6) !== false) { z.face = Math.atan2(BSX.eat[1] - z.y, BSX.eat[0] - z.x); z.act = { name: 'search', t: 0, dur: 4.5 }; if (!RD.stMsg) { RD.stMsg = 1; say('พวกเขาเข้าถึงคลังแล้ว!', 3); sfx('stingF', .7); } } return; }
   const open = !RD.segs.length || RD.segs.some(s => s.hp <= 0); z.stance = 'stand';
-  if (z.role === 'gun' && !open && RD.t < 70) { bnWalk(z, 21 + (z.slot % 2 ? -1 : 1) * (2.2 + z.slot * .7), -14.2, dt, .5, 2); return; }   // guns cover the ones forcing the gate
+  if (z.role === 'gun' && !open && RD.t < 70) { bnWalk(z, BSX.cover[0] + (z.slot % 2 ? -1 : 1) * (2.2 + z.slot * .7), BSX.cover[1], dt, .5, 2); return; }   // guns cover the ones forcing the gate
   bnWalk(z, RD_STORE.x, RD_STORE.y, dt, .5, inST ? 1.6 : 2); }
 function bnGun(z, o, d, dt, turn) { const G = z.weapon !== 'bat'; if (!G) { z.role = 'bat'; return; } turn(Math.atan2(o.y - z.y, o.x - z.x)); z.pt += dt; const reach = z.weapon === 'shotgun' ? 8 : 11;
   if (z.mag <= 0) { z.aim = 0; if (z.res > 0) { z.act = { name: 'reload', t: 0, dur: 2.4 }; z.stance = 'crouch'; } else { z.role = 'bat'; z.weapon = 'bat'; } return; }
@@ -9189,7 +9209,7 @@ function bnHud() { if (!RD.hum) return; const tag = (e, t, col) => { const s = P
   for (const e of RD.caps) tag(e, e.cap === 'sur' ? 'ยอมแพ้' : 'บาดเจ็บหนัก', '#e8d9a0'); for (const z of zombies) if (bnLive(z) && z.state !== 'down') { const d = Math.hypot(z.x - player.x, z.y - player.y); if (z.loot.length || d < 14 && seeable(z, d) && los(0, player, z)) tag(z, z.loot.length ? 'โจร (ถือของ)' : z.lead ? 'หัวหน้าโจร' : 'โจร', z.loot.length ? '#ffcf5a' : '#ff9a8a'); } }   // friends are green, people who mean harm are red
 function bnTint(m, i) { rdTint(m, i, ['#8c6f62', '#74805e', '#84697a', '#667488', '#907552', '#7e5f58', '#6a7a6c']); }
 // ---------- a neighbour you once helped (karma 50 and up) stands with you, in either kind of raid ----------
-function kmHelper(arm) { if (kmB() < 2 || RD.guards.length > 3 || Math.random() > .55) return; const m = { name: tkRnd(NAMES2.filter(n => n !== CST.name && !CST.members.some(o => o.name === n))), hp: 90, morale: 60, tr: [], core: { gun: { m: 2, l: 2 }, melee: { m: 2, l: 1 } }, guest: 1 }, g = arm(m, 1); g.x = 11.5; g.y = -9.6; g.post = [11.5, -9.4]; g.weapon = 'pistol'; g.mag = 12; g.res = 12; g.am = null; g.n0 = 0; RD.guards.push(g); RD.guest = m.name; }
+function kmHelper(arm) { if (kmB() < 2 || RD.guards.length > 3 || Math.random() > .55) return; const m = { name: tkRnd(NAMES2.filter(n => n !== CST.name && !CST.members.some(o => o.name === n))), hp: 90, morale: 60, tr: [], core: { gun: { m: 2, l: 2 }, melee: { m: 2, l: 1 } }, guest: 1 }, g = arm(m, 1); [g.x, g.y] = g.post = BSX.help; g.weapon = 'pistol'; g.mag = 12; g.res = 12; g.am = null; g.n0 = 0; RD.guards.push(g); RD.guest = m.name; }
 // ---------- after the fight ----------
 function bnLines(lines) { const c = CST, b = c.base, S = Object.entries(RD.stolen), n = RD.tot; lines.push(`${S.length && !(RD.nDead || RD.caps.length || RD.cap0) ? 'โจรได้ของแล้วจากไป' : 'ไล่โจรไปได้'}: ${RD.fled ? `หนีไป ${RD.fled} คน` : 'ไม่มีใครหนีรอด'}${RD.nDead ? ` · ตาย ${RD.nDead} คน` : ''}${RD.caps.length + RD.cap0 ? ` · ล้มหรือยอมแพ้ ${RD.caps.length + RD.cap0} คน` : ''}`); lines.push(S.length ? 'ถูกขโมยไป: ' + bnTh(S) : 'ไม่มีของหายจากคลัง');
   const dr = (RD.nDead || 0) + RD.caps.length; if (dr) { const a = 4 + ((Math.random() * 4) | 0) * dr; c.store.ammo_round_9mm = (c.store.ammo_round_9mm || 0) + a; const x = [`${itm('ammo_round_9mm').th} x${a}`]; if (Math.random() < .3) { c.store.melee_blunt_pipe = (c.store.melee_blunt_pipe || 0) + 1; x.push(itm('melee_blunt_pipe').th); } lines.push('เก็บของที่พวกเขาทิ้งไว้: ' + x.join(', ')); }
@@ -9209,6 +9229,259 @@ function bnJudge() { const c = CST, b = c.base, K = b.cap; if (!K) return; const
 (function () { const s = document.createElement('style'); s.textContent = `#cp .toast{pointer-events:none}#cp .kmR{display:flex;gap:8px;font-size:14px;line-height:1.45;margin:4px 0}#cp .kmR b{flex:none;width:16px;text-align:center;color:#6a5f45}#cp .kmR.up b{color:#3f6a2a}#cp .kmR.dn b{color:#a32a1c}
 #cp .kmT{margin:8px 0;border:1px dashed #8f8468;border-radius:6px;padding:0 10px;font-size:13px}#cp .kmT summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#4f4129}#cp .kmT p{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}#cp .kmT button{min-height:44px;font-size:13px}
 #cp .bnB{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#cp .bnB button{min-height:48px;text-align:left;line-height:1.35}#cp .bnB small{display:block;font-size:12px;font-weight:400;opacity:.85;line-height:1.35}#cp .bnB button:disabled{opacity:.5}@media (max-width:700px){#cp .bnB{grid-template-columns:1fr}}@media (max-height:460px) and (min-width:701px){#cp .rep .box:has(.bnB){max-width:800px;padding:12px 18px}#cp .bnB{grid-template-columns:1fr 1fr 1fr}#cp .bnB button{padding:6px 10px}}`; document.head.appendChild(s); })();
+
+// ======================================================================
+// v36 MOVING TO A NEW BASE + carry weight + car trunk (system 8b).
+// Rules: 14 ก1 (storage + radio room in every base), ก2 (parking beside the storage, the car's rear to the house, tap the trunk, one button moves all),
+// ก3 (the scene includes the yard), ก4 (some places have a fishing spot), ก5 (12 bases for 4 to 40 people), ก8 (never built from nothing: clear a real building),
+// 08 ค (a bag blocks at its weight limit, the whole body never blocks, it only costs stamina), design/base-system.html "ย้ายฐาน" (decided: people and what they can
+// carry come along, what was built is lost, dismantling first gives half the parts back).
+// The old base code keeps the site id 'base' for "where the group lives now": mvUse() swaps everything behind that id.
+// All numbers are placeholders to tune (01 ก9).
+// ======================================================================
+// ---------- 1. weight (kg). Values from the approved bag lab (design/inventory-ui.html), the rest estimated from real things ----------
+const KG = { food_dry_noodle: .1, food_dry_cracker: .2, food_dry_snack: .1, food_dry_candy: .05, food_dry_chocolate: .1, food_dry_rice: 2.5, food_dry_fish: .2, food_ready_mre: .7, food_ready_bento: .5, food_fresh_coconut: 1.5, food_fresh_veg: .3, food_fresh_meat: .5, food_fresh_fish: .4,
+  food_water_bottle_small: .6, food_water_sport: .6, food_water_gallon: 4, med_drug_ors: .05, med_wound_bandage: .05, med_wound_gauze: .05, med_kit_case: .8, med_kit_ifak: .8, med_kit_pouch: .8, med_kit_bag: 2, med_kit_doctor: 3,
+  ammo_round_9mm: .012, ammo_round_45: .02, ammo_round_38: .015, ammo_round_22: .004, ammo_round_12ga: .04, ammo_round_bolt: .03, ammo_round_pouch: .4,
+  parts_metal_nail: .05, parts_fix_ziptie: .02, parts_fix_maskingtape: .1, parts_fix_ducttape: .3, parts_fix_cable: .5, parts_fix_wire_red: .4, parts_fix_rope: 1, parts_fix_gear: 1, parts_fix_car_battery: 8, parts_wood_plank: 1.5, parts_metal_scrap: .8, parts_metal_sheet: 2.5, parts_craft_rag: .05, parts_craft_bottle_glass: .3,
+  fuel_fuel_gas_can: 4.5, fuel_fuel_diesel_can: 4.5, fuel_flame_torch: .5, fuel_flame_candles: .1, melee_blunt_bat: 1, melee_blade_knife_kitchen: .3, melee_blade_hatchet: .8, melee_blunt_hammer: .7, melee_blunt_pipe: 1.5, melee_blunt_baton: .6, melee_improv_golfclub: .4, melee_improv_nailplank: 1.2, melee_improv_pan: 1.2, melee_long_harpoon: 1.5, melee_long_mopspear: .8, melee_long_spade: 1.8,
+  pistol_revolver_long: 1.1, pistol_other_22: .6, long_shotgun_pump: 3.4, long_shotgun_double: 3, long_rifle_22: 2.5, long_smg_9mm: 2.8, long_bow_compound: 1.8, long_bow_crossbow: 3, throw_decoy_rock: .4, throw_harm_molotov: .7, throw_harm_grenade: .4,
+  tool_light_battery_alkaline: .02, tool_light_battery_basic: .02, tool_light_flashlight_small: .2, tool_light_flashlight_big: .9, tool_open_multitool: .25, tool_open_wrench: .5, tool_open_screwdriver_flat: .15, tool_scout_radio: .5, value_coins_old: .01, value_trade_cigarettes: .03,
+  build_power_generator_small: 20, build_water_filter: 2, build_water_drum: 8, build_soil: 10, build_tech_radio: 4 };
+const KG_CAT = { food: .4, med: .1, ammo: .02, parts: .3, tool: .3, fuel: .05, melee: 1, pistol: .9, long: 3, throw: .15, value: .1, book: .4, pack: 5, bag: .8, quest: .1, build: 5 };
+const itKg = id => KG[id] ?? KG_CAT[itm(id).cat] ?? .2;
+const bagKg = bag => Object.entries(bag || {}).reduce((a, [id, n]) => a + itKg(id) * n, 0);
+const BAG_KG = 11, BAG_OWN = 1.5, KG_CLOTH = 3, KG_HEAVY = 20, KG_STOP = 30;   // backpack limit, its own weight, clothes, body totals: heavy from 20 kg, no running above 30 kg (draft from the bag lab)
+const bagMax = () => CST && CST.kg0 ? Math.max(BAG_KG, CST.kg0) : BAG_KG;   // a save from before the limit may still carry an overfull bag until it is emptied once
+const campFits = bag => !!campPack(bag) && bagKg(bag) <= bagMax() + 1e-6;
+const bodyKg = bag => KG_CLOTH + BAG_OWN + .2 + bagKg(bag) + ['melee', 'pistol', 'long'].reduce((a, k) => { const id = CST.eq[k]; return a + (id ? itKg(id) + (GUNS[id] ? (CST.mag[id] || 0) * itKg(GUNS[id].am) : 0) : 0); }, 0);
+const runBagNow = () => { const b = {}; for (const id of Object.keys(RI)) { const n = rCount(id); if (n > 0) b[id] = n; } return b; };
+const kgFits = (id, k) => !RUN.site || bagKg(runBagNow()) + itKg(id) * k <= bagMax() + 1e-6;
+const kgTxt = v => v < .1 ? Math.max(1, Math.round(v * 1000)) + ' กรัม' : bbNum(v) + ' กก.';
+function kgBar(bag) { const w = bagKg(bag), mx = bagMax(), b = bodyKg(bag), col = w > mx * .92 ? '#a32a1c' : w > mx * .7 ? '#c9862a' : '#5a7a3a';
+  return `<div class="kgB"><div class="kgT"><span>น้ำหนักในกระเป๋า</span><b>${bbNum(w)} / ${bbNum(mx)} กก.</b></div>${bar(w / mx * 100, col)}<small>ทั้งตัว ${bbNum(b)} กก. · ${b > KG_STOP ? '<b class="no">หนักเกินไป วิ่งไม่ได้</b>' : b > KG_HEAVY ? `<b class="no">หนัก วิ่งแล้วเหนื่อยเร็วขึ้น ${Math.round(skLoad(b) * 60 * (CST.me && skHas(CST.me, 'back') ? .25 : 1))}%</b>` : 'ยังคล่องตัว (หนักเมื่อเกิน ' + KG_HEAVY + ' กก.)'}</small></div>`; }
+const mvWhy = left => { const it = left[0]; const id = it.id.replace(/^w:/, ''); return runPack(runStacks([id, 1])) && !kgFits(id, 1) ? `กระเป๋าหนักเต็มแล้ว (${bbNum(bagMax())} กก.)` : 'กระเป๋าเต็ม'; };
+// a weapon found when the hand is already full goes into the bag: only if it fits
+const mvGrab = id => { const sl = slotOf(id); if (sl && !CST.eq[sl]) return 1; campDynRI(id); return runPack(runStacks([id, 1])) && kgFits(id, 1); };
+
+// ---------- 2. car trunk ----------
+const TR_KG = 80;
+const trB = () => CST.car.tr || (CST.car.tr = {});
+const trN = () => Object.values(trB()).reduce((a, n) => a + n, 0), trKg = () => bagKg(trB());
+const trRoom = id => Math.max(0, Math.floor((TR_KG - trKg() + 1e-6) / itKg(id)));
+const mvCarHere = () => !!(CST && RUN.site && !RUN.raid && CST.car.at === RUN.site.id);
+const mvAdd = (o, id, n) => { if (n > 0) o[id] = (o[id] || 0) + n; }, mvSub = (o, id, n) => { o[id] -= n; if (!(o[id] > 0)) delete o[id]; };
+const mvNames = L => L.map(([id, n]) => itm(id).th + (n > 1 ? ' x' + n : '')).join(', ');
+const trBar = () => `<div class="kgB"><div class="kgT"><span>น้ำหนักท้ายรถ</span><b>${bbNum(trKg())} / ${TR_KG} กก.</b></div>${bar(trKg() / TR_KG * 100, '#5a7a3a')}</div>`;
+const mvGrid = (o, w) => Object.keys(o).length ? `<div class="grid">${Object.entries(o).map(([id, n]) => `<div class="ci" data-mt="${w}" data-id="${id}" title="${esc2(itm(id).th)}"><span class="nm">${esc2(itm(id).th)}</span>${icoQ(id)}<b>${n}</b></div>`).join('')}</div>` : '<p>ว่าง</p>';
+// what stays on you when everything goes into the trunk: things you need within reach
+const mvKeep = id => /^med_wound_(bandage|gauze)$|^tool_light_battery|^fuel_flame_torch$|^throw_/.test(id) || ['pistol', 'long'].some(k => CST.eq[k] && GUNS[CST.eq[k]] && GUNS[CST.eq[k]].am === id);
+function mvStow(list) { const got = []; let full = 0; for (const [id, n0] of list) { const n = Math.min(n0, rCount(id)), k = Math.min(n, trRoom(id)); if (k < n) full = 1; if (k <= 0) continue; rSet(id, rCount(id) - k); mvAdd(trB(), id, k); got.push([id, k]); }
+  if (got.length) { sfx('pickup', .6); campSyncOut(); campSave(); } say(got.length ? `ใส่ท้ายรถ: ${mvNames(got)}${full ? ' · ท้ายรถเต็ม' : ''}` : 'ท้ายรถเต็มแล้ว', 2.6); }
+function mvBagCar() { if (!mvCarHere()) return ''; const at = campAtExit(); return `<div class="eq trk"><div><b>ท้ายรถ</b> ${bbNum(trKg())} / ${TR_KG} กก. · ${trN()} ชิ้น<br><small>${at ? 'รถจอดอยู่ข้างนอกนี่เอง' : 'เดินไปที่ทางออก (แสงเขียว) แล้วเปิดกระเป๋า จะเอาของใส่ท้ายรถได้'}</small></div>${at ? '<button id="mvAllT">เอาของทั้งหมดใส่ท้ายรถ</button>' : ''}</div>`; }
+function mvBagHook() { if ($('mvAllT')) $('mvAllT').onclick = () => { mvStow(Object.entries(runBagNow()).filter(([id]) => !mvKeep(id))); runRenderBag(); }; }
+// at the base: straight into the storage
+function mvUnload() { const c = CST, L = Object.entries(trB()); if (!L.length || c.car.at !== 'base') return; for (const [id, n] of L) mvAdd(c.store, id, n); c.car.tr = {}; sfx('pickup', .7); const lines = ['ย้ายจากท้ายรถเข้าคลัง: ' + mvNames(L)]; campHomeGoods(lines); campSave(); campBase(); campReport('ขนของลงจากรถ', lines); }
+const mvUrgTrunk = () => CST.car.at === 'base' && trN() ? `<p class="mvUn"><span>ท้ายรถมีของ ${trN()} ชิ้น (${bbNum(trKg())} กก.)</span><button id="mvUn">ย้ายทั้งหมดเข้าคลัง</button></p>` : '';
+const mvStoreTrunk = () => `<h3>ท้ายรถ${CST.car.at === 'base' ? ' (แตะของ = เข้าคลัง)' : ''}</h3>` + (CST.car.at !== 'base' ? '<p>รถไม่อยู่ที่ฐาน</p>' : trBar() + mvGrid(trB(), 'st') + (trN() ? '<p><button id="mvUn2">ย้ายทั้งหมดเข้าคลัง</button></p>' : ''));
+function mvStoreHook() { if ($('mvUn2')) $('mvUn2').onclick = () => mvUnload(); cpV().querySelectorAll('[data-mt="st"]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const id = e.dataset.id; mvAdd(CST.store, id, trB()[id]); delete trB()[id]; sfx('pickup', .5); campSave(); campBase(); }); }
+const mvCarTxt = () => (trN() ? 'รถ ' : 'รถ · น้ำมัน ') + Math.round(CST.car.fuel * 100) + '%' + (trN() ? ' · ท้ายรถมีของ' : '');
+function mvCarDet() { const c = CST, h = c.car.at === 'base'; return { t: 'รถและท้ายรถ', h: `${bbTag('ข้างคลัง')}${bbTag('ไม่กินช่อง')}<p>${h ? 'รถจอดถอยหลังเข้าบ้านเสมอ ขนของจากท้ายรถเข้าคลังได้เลย' : 'รถจอดอยู่ที่ ' + esc2((siteById(c.car.at) || SITES[0]).n)}</p><p>น้ำมัน ${Math.round(c.car.fuel * 100)}% (ขับได้ราว ${Math.floor(c.car.fuel * 60)} กม.)</p>${h ? trBar() + mvGrid(trB(), 'x') + `<p><button data-do="unload" ${trN() ? '' : 'disabled'}>ย้ายทั้งหมดเข้าคลัง</button></p>` : ''}` }; }
+// in the 3D yard after a raid: E at the parked car
+const mvYardCar = () => L[0].find(b => b.kind === 'car' && b.own), mvAtTrunk = () => { const b = mvYardCar(), p = player; return !!b && !p.onTop && trN() > 0 && Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1)) < .8; };
+function mvYardTrunk() { if (!mvAtTrunk()) return false; const q = Object.entries(trB()); for (const [id, n] of q) mvAdd(CST.store, id, n); CST.car.tr = {}; campSave(); sfx('pickup', .8); say('ย้ายของจากท้ายรถเข้าคลังแล้ว: ' + mvNames(q), 3); return true; }
+// an event or a story gave more than the bag takes: with the car it goes into the trunk instead of being hidden by the road
+function mvCacheCar(L) { const c = CST, got = []; if (!c.car || !(c.car.at === c.at || CP_TRV && CP_TRV.mode === 'car')) return; for (const [id, n] of Object.entries(c.qcache)) { const k = Math.min(n, trRoom(id)); if (k <= 0) continue; mvAdd(trB(), id, k); mvSub(c.qcache, id, k); got.push([id, k]); } if (got.length) L.push('กระเป๋าใส่ไม่พอ เอาใส่ท้ายรถไว้: ' + mvNames(got)); }
+
+// ---------- 3. the 12 bases (names, size and extras from the building atlas, positions on the map are drafts) ----------
+// 02, 03 and 04 have no 3D building of their own yet: a finished building stands in for them (as: the name in the atlas)
+const MVB = {
+  b01: { no: 1, n: 'บ้านสวนชานเมือง', pn: 'บ้านพักริมทุ่ง', cap: 4, d: 'ทุ่งมะพร้าว', x: 76.5, y: 79.5, on: 1, sp: ['บ้านหลังแรก มีชานยาวหน้าบ้าน', 'รั้วหน้ายาว มองเห็นถนนชัด'] },
+  b02: { no: 2, n: 'คลินิกท่าหลวง', as: 'อู่ซ่อมรถริมทาง', site: 'shop_clinic', cap: 6, on: 1, sp: ['มีห้องทำแผลเดิม แค่ซ่อมก็เป็นห้องพยาบาลได้ ไม่ต้องหาชุดปฐมพยาบาล', 'ห้องกลาง 3 ห้อง ทำได้หลายอย่างพร้อมกัน'] },
+  b03: { no: 3, n: 'บ้านชาวประมงอ่าวเหนือ', as: 'ร้านอาหารริมทะเล', site: 'shop_bay', cap: 8, on: 1, sp: ['ติดอ่าว ได้ปลาสดทุกเช้าเอง 1 ตัว (2 ตัวถ้ามีคนตกปลาเป็นระดับ 2)', 'ลานกว้าง 3 แปลง เหมาะทำสวนผักและถังน้ำฝน'] },
+  b04: { no: 4, n: 'บุญมีมาร์ทริมหาด', as: 'โรงแรมริมหาด', site: 'shop_beach', cap: 10, on: 1, sp: ['ห้องกลาง 4 ช่อง มากที่สุดในตอนนี้', 'รถจอดในที่ขนถ่ายของในร่ม ติดกับคลัง', 'ยังไม่มีห้องนอน ต้องสร้างเอง', 'กระจกหน้าร้านยาว 16 ม. ระวังตอนถูกบุก'] },
+  b05: { no: 5, n: 'วัดบนเนิน', cap: 12, d: 'หุบเขาผาหมอก', x: 62, y: 49 }, b06: { no: 6, n: 'โรงเรียนประถมบ้านอ่าวเหนือ', cap: 14, d: 'อ่าวเหนือ', x: 30, y: 19 },
+  b07: { no: 7, n: 'สถานีจ่ายไฟสำรองทุ่งมะพร้าว', cap: 16, d: 'ทุ่งมะพร้าว', x: 83, y: 53, st: 'ไฟฟ้าถาวร' }, b08: { no: 8, n: 'โรงผลิตน้ำประปาห้วยผาหมอก', cap: 20, d: 'หุบเขาผาหมอก', x: 61, y: 33, st: 'น้ำสะอาดไม่จำกัด' },
+  b09: { no: 9, n: 'สถานีทวนสัญญาณยอดเขาบุหลัน', cap: 24, d: 'หุบเขาผาหมอก', x: 54.2, y: 42, st: 'สื่อสารไกล สแกนทรัพยากร' }, b10: { no: 10, n: 'รีสอร์ตบนเขาผาหมอก', cap: 28, d: 'หุบเขาผาหมอก', x: 34, y: 61 },
+  b11: { no: 11, n: 'โรงเรียนมัธยมท่าหลวง', cap: 34, d: 'ท่าหลวง', x: 28.5, y: 43.5 }, b12: { no: 12, n: 'วิทยาลัยเทคนิคเกาะบุหลัน', cap: 40, d: 'ท่าหลวง', x: 31.5, y: 27.5 } };
+let MV_K = 'b01', MV = { sel: 'b02', back: 'home', plan: null, off: {}, ord: null, mode: 'walk', raze: 1, tw: 'trunk' };
+const mvBase = () => MVB[MV_K], mvCap = () => mvBase().cap;
+const MV_SITES = SITES.slice(), MV_SLOT1 = BB_SLOT, MV_OLD1 = { id: 'b01', n: 'บ้านพักริมทุ่ง', dist: 'ทุ่งมะพร้าว', x: 76.5, y: 79.5, trv: 'market', tags: [], old: 1, story: 1, danger: 0 };
+for (const k in MVB) { const q = MVB[k]; if (!q.site) continue; const s = MV_SITES.find(s => s.id === q.site); s.bk = k; q.x = s.x; q.y = s.y; q.d = s.dist; }
+const mvPlace = id => id === 'b01' ? MV_OLD1 : mvBase().site === id ? SITES[0] : undefined;
+const mvPos = k => k === MV_K ? SITES[0] : MVB[k].site ? MV_SITES.find(s => s.bk === k) : MV_OLD1;
+const mvOwned = s => !!(s && s.bk && CST.own && CST.own[s.bk]);
+const MV_KEEP = 3;   // days a cleared building stays empty when nobody takes it
+const mvClear = k => { const v = CST.sites[MVB[k].site]; return !!(v && v.clr && CST.day - v.clr <= MV_KEEP); };
+const mvStat = k => !MVB[k].on ? 'lock' : k === MV_K ? 'now' : CST.own[k] ? 'own' : mvClear(k) ? 'clear' : 'zed';
+const MV_ST = { lock: ['ยังไม่เปิดในเดโมนี้', '#6b6558'], now: ['ฐานตอนนี้', '#3f6a2a'], own: ['ยึดแล้ว ย้ายได้', '#2f6a68'], clear: ['เคลียร์แล้ว รอยึด', '#9a6a1e'], zed: ['มีซอมบี้', '#a32a1c'] };
+const mvTile = () => { const c = CST, n = c.members.length + 1; return n > mvCap() ? `<b style="color:#a32a1c">คนเกิน ${n}/${mvCap()} หาที่ใหม่</b>` : `จุ ${mvCap()} คน · ตอนนี้ ${n}`; };
+
+// ---------- 4. slots + the 3D ground plan of each new base (metres of the building's own plan in sites.js) ----------
+// slot: same fields as BB_SLOT, x y w h = the plan drawing; r = the room rectangle; w = walls furniture may stand on; put = fixed furniture; open = an open side instead of a door
+const MV_PL = {
+  b02: { src: 'clinic', gate: [2.5, 5.5], fence: [-4.5, -6, 18, 14.5], world: [-9.5, -12.6, 23.5, 17.5], fire: [8.4, -3.2], car: { x0: 10.6, x1: 12.4, y0: -5.4, y1: -1.2 }, store: { x: 11.9, y: 2.2 },
+    x: { front: 'S', post: [[6.6, -4.8], [.6, -4.8], [14.6, -4.8]], help: [9.2, -4.9], night: [4, 1, -Math.PI / 2], day: [4, -3.4, -Math.PI / 2], exit: { a: [3, -.22], b: [5, -.22], n: [0, -1] }, eat: [12.9, 2.2],
+      spawn: { S: [0, 14, -12, -11.4], W: [-9, -8.2, -3, 11], E: [22, 22.8, -3, 11], N: [1, 13, 16.4, 17] }, side: { S: 'ถนนหน้าคลินิก', W: 'ที่ว่างฝั่งซ้าย', E: 'ที่ว่างฝั่งขวา', N: 'หลังคลินิก' }, road: -9.4, ends: [-8.8, 22.8], bnY: [-11.6, -8.2], bnBack: [1, 12, 16.6], cover: [4, -8.2] },
+    lamps: [[2.6, 2.4, 4.2], [8.7, 2.4, 3.6], [11.9, 2.4, 3.6], [5.4, 5.75, 4], [2, 9.2, 3.8], [5.7, 8.9, 3.4], [11.4, 8.8, 3.8], [4, -4.6, 6.5], [14, -4, 6]], poles: [[6.4, -5.5], [14, -5.5]],
+    slots: { A: { pl: 'ห้องตรวจ 1', sz: 's', r: [7.2, 10.2, 0, 4.8], x: 328, y: 220, w: 82, h: 116 }, B: { pl: 'ห้องน้ำ', sz: 's', r: [7.4, 9.2, 6.7, 8.8], put: [['toilet', 7.5, 8.05, 0], ['sink', 7.4, 7.1, 90]], x: 338, y: 82, w: 66, h: 114 }, C: { pl: 'ห้องทำแผล', sz: 'm', r: [0, 4, 6.7, 11], x: 150, y: 82, w: 100, h: 114 }, D: { pl: 'ห้องพักเจ้าหน้าที่', sz: 'm', r: [9.4, 13.5, 6.7, 11], x: 410, y: 82, w: 90, h: 114 },
+      E: { pl: 'ห้องเก็บยาเดิม', sz: 's', r: [4.2, 7.2, 6.7, 11], x: 256, y: 82, w: 76, h: 114 }, I: { pl: 'โถงหน้า', sz: 'm', r: [0, 7, 0, 4.8], x: 150, y: 220, w: 172, h: 116 }, G: { pl: 'ลานหลังคลินิก', sz: 'l', out: 1, r: [.4, 8, 12.4, 14.2], x: 150, y: 12, w: 254, h: 62 }, H: { pl: 'ลานข้างขวา', sz: 'l', out: 1, r: [14.7, 17.8, 7.4, 13.4], x: 514, y: 82, w: 122, h: 254 }, T: { pl: 'มุมรั้วหน้า', sz: 's', out: 1, r: [-3.2, -1.2, -5.4, -3.4], x: 26, y: 344, w: 116, h: 78 } },
+    st: { r: [10.4, 13.5, 0, 4.8], x: 416, y: 220, w: 84, h: 116 }, cr: [396, 344, 124, 78], bl: [144, 76, 362, 266], rooms: [['ทางเดิน', 325, 213]], fresh: { A: { st: 'a', b: 'bed', lv: 1 }, B: { st: 'a', b: 'bath', lv: 1 }, C: { st: 'x', b: 'clinic' }, E: { st: 'x', b: 'radio' } },
+    fix: [['toilet', 7.5, 10.25, 0], ['sink', 8.35, 10.5, 0], ['planter', -.1, -1.25, 180], ['planter', 6.6, -1.25, 180], ['sf_wbin', 13.9, 1.4, 90]], names: { corr: 'ทางเดินกลาง', exam1: 'A', exam2: 'ST', proc: 'C', drug: 'E', wc: 'B', wc2: 'ห้องน้ำหลังบ้าน', staff: 'D', wait: 'I' } },
+  b03: { src: 'house', gate: [2.35, 5.35], fence: [-6, -8.5, 15, 12.5], world: [-11, -14.5, 20, 17], fire: [6.6, -4.6], car: { x0: -5.5, x1: -1.3, y0: 5, y1: 6.8, ax: 'x', flip: 1 }, store: { x: 2.2, y: 6.1 },
+    x: { front: 'S', post: [[5.9, -7.2], [-1, -4.2], [11.4, -7.2]], help: [2, -5.6], night: [3.85, .9, -Math.PI / 2], day: [3.85, -4, -Math.PI / 2], exit: { a: [3.4, -.22], b: [4.3, -.22], n: [0, -1] }, eat: [.4, 6.1],
+      spawn: { S: [-4, 13, -14, -13.4], W: [-10.4, -9.6, -6, 8], E: [18.6, 19.4, -6, 8], N: [0, 10, 15.6, 16.4] }, side: { S: 'ถนนหน้าบ้าน', W: 'ที่ว่างฝั่งซ้าย', E: 'ที่ว่างฝั่งขวา', N: 'ริมอ่าวหลังบ้าน' }, road: -11.7, ends: [-10.2, 19.2], bnY: [-13.4, -10.4], bnBack: [1, 9, 16], cover: [3.85, -10.6] },
+    lamps: [[2.5, 2, 3.8], [7.2, 2, 3.6], [1.9, 6.1, 3.6], [4.6, 4.9, 2.6], [4.6, 6.8, 2.8], [7.4, 6.1, 3.6], [2.6, -1, 3], [6.6, -7.2, 7], [-3.2, 3.4, 5]], poles: [[6.6, -8], [-3.2, 4]],
+    slots: { A: { pl: 'ห้องนอนใหญ่', sz: 'm', r: [5.2, 9.2, 0, 4], x: 358, y: 222, w: 142, h: 130 }, B: { pl: 'ห้องน้ำ', sz: 's', r: [3.8, 5.4, 5.7, 8], put: [['toilet', 3.85, 7.25, 0], ['sink', 4.6, 7.5, 0]], x: 318, y: 92, w: 74, h: 84 }, D: { pl: 'ห้องนั่งเล่น', sz: 'm', r: [0, 5, 0, 4], x: 190, y: 222, w: 162, h: 130 }, E: { pl: 'ห้องนอนเล็กเดิม', sz: 'm', r: [5.6, 9.2, 4.2, 8], x: 398, y: 92, w: 102, h: 124 },
+      G: { pl: 'ลานหน้า ฝั่งซ้าย', sz: 'l', out: 1, r: [-5.5, .8, -7.8, -5.2], x: 26, y: 222, w: 156, h: 130 }, H: { pl: 'ลานข้างขวา', sz: 'l', out: 1, r: [11, 14.6, -2.6, 4], x: 510, y: 92, w: 126, h: 260 }, J: { pl: 'ลานหลังบ้าน ริมอ่าว', sz: 'l', out: 1, r: [-.4, 8.4, 10, 11.9], x: 190, y: 16, w: 310, h: 66 }, T: { pl: 'มุมรั้วหน้า', sz: 's', out: 1, r: [8, 10, -7.9, -5.9], x: 400, y: 360, w: 170, h: 66 } },
+    st: { r: [0, 3.6, 4.2, 8], x: 190, y: 92, w: 122, h: 124 }, cr: [26, 104, 156, 96], bl: [184, 86, 322, 272], rooms: [['โถง', 355, 200]], fresh: { A: { st: 'a', b: 'bed', lv: 1 }, B: { st: 'a', b: 'bath', lv: 1 }, E: { st: 'x', b: 'radio' } },
+    fix: [['chair', .3, -.7, 180], ['chair', 1, -.7, 180], ['sf_bdrum', 5.4, -.7, 0], ['water_tank', 9.5, 5.9, 90], ['rainbarrel', 9.5, .4, 90]], names: { living: 'D', bed1: 'A', kitchen: 'ST', hall: 'โถงกลางบ้าน', bath: 'B', bed2: 'E' } },
+  b04: { src: 'mart', gate: [-6.5, -3.5], fence: [-9.5, -3.5, 20.5, 20], world: [-12.8, -6.8, 23.8, 27], fire: [-2.6, 11.2], car: { x0: 12.4, x1: 16.6, y0: .15, y1: 1.95, ax: 'x' }, store: { x: 12.4, y: 5.5 },
+    x: { front: 'N', post: [[-2.4, 18.6], [-7.6, 18.8], [8, 18.6]], help: [3, 18.6], night: [1.3, 14.2, Math.PI], day: [-2.2, 17.4, Math.PI / 2], exit: { a: [-.22, 13.2], b: [-.22, 15.2], n: [-1, 0] }, eat: [12.4, 7.3],
+      spawn: { N: [-6, 16, 25.6, 26.4], W: [-12.4, -11.8, 0, 14], E: [22.4, 23.2, 0, 14], S: [0, 14, -6.4, -5.8] }, side: { N: 'ถนนเลียบหาด', W: 'ที่ว่างข้างลานจอดรถ', E: 'ซอยข้างร้าน', S: 'หลังร้าน' }, road: 22.9, ends: [-12.2, 23.2], bnY: [21.2, 24.6], bnBack: [1, 14, -6.2], cover: [-5, 22.2] },
+    lamps: [[3, 13, 5], [8.7, 13, 5], [14.4, 13, 5], [12.5, 5.6, 3.8], [5.2, 4.1, 3.4], [3.9, 1.6, 3.8], [13, 1.6, 3.4], [-4.6, 17.6, 7], [9, 18.8, 6]], poles: [[-2.8, 19.6], [9, 19.6]],
+    slots: { A: { pl: 'ห้องพักพนักงาน', sz: 's', r: [0, 3.8, 0, 3.2], x: 180, y: 300, w: 80, h: 110 }, B: { pl: 'ห้องน้ำ', sz: 's', r: [0, 2.8, 4.9, 7.8], put: [['toilet', 2.1, 7.05, 0], ['sink', .2, 7.3, 0]], x: 180, y: 180, w: 66, h: 100 }, C: { pl: 'ห้องแช่เดิม', sz: 'm', r: [3, 7.8, 4.9, 7.8], x: 250, y: 180, w: 92, h: 100 }, E: { pl: 'ห้องผู้จัดการเดิม', sz: 's', r: [4, 7.8, 0, 3.2], x: 264, y: 300, w: 78, h: 110 },
+      D: { pl: 'หน้าร้าน ช่องซ้าย', sz: 'm', r: [0, 5.2, 8, 12.4], w: 'SW', open: 1, x: 180, y: 46, w2: 1, w: 102, h: 128 }, I: { pl: 'หน้าร้าน ช่องกลาง', sz: 'm', r: [6, 11.2, 8, 12.4], w: 'S', open: 1, x: 288, y: 46, w: 102, h: 128 }, J: { pl: 'หน้าร้าน ช่องขวา', sz: 'm', r: [12, 17, 8, 12.4], w: 'ES', open: 1, x: 396, y: 46, w: 104, h: 128 },
+      G: { pl: 'ลานจอดรถ ด้านหลัง', sz: 'l', out: 1, r: [-9, -3.4, .6, 6.6], x: 24, y: 268, w: 146, h: 142 }, H: { pl: 'ลานจอดรถ ด้านหน้า', sz: 'l', out: 1, r: [-9, -3.4, 9, 12.4], x: 24, y: 128, w: 146, h: 134 }, T: { pl: 'ข้างประตูรั้ว', sz: 's', out: 1, r: [-8, -6, 14.6, 16.6], x: 24, y: 24, w: 146, h: 96 } },
+    st: { r: [8, 17, 3.4, 7.8], x: 346, y: 180, w: 154, h: 100 }, cr: [346, 300, 154, 110], bl: [174, 40, 332, 376], rooms: [['ทางเดิน', 260, 295]], fresh: { B: { st: 'a', b: 'bath', lv: 1 }, E: { st: 'x', b: 'radio' } },
+    fix: [['rack', 8.2, 7.05, 0], ['rack', 10.3, 7.05, 0], ['rack', 14.6, 7.05, 0], ['rack', 16.25, 4.4, 270], ['boxes', 8, 5.2, 90], ['crate', 8.1, .1, 0], ['crate', 8.6, .1, 0], ['crate', 8.1, .6, 0], ['boxes', 9.4, 0, 0], ['sf_vend', 17.25, 4.2, 90], ['sf_wbin', 17.3, 6, 90]], names: { wc: 'B', cool: 'C', stock: 'ST', hall: 'ทางเดินหลังร้าน', break: 'A', office: 'E', bay: 'ที่ขนถ่ายของ', sales: 'หน้าร้าน' } } };
+// "w" above is the drawing width; the walls live in "wl"
+Object.assign(MV_PL.b04.slots.D, { wl: 'WS', w: 102 }); Object.assign(MV_PL.b04.slots.I, { wl: 'S', w: 102 }); Object.assign(MV_PL.b04.slots.J, { wl: 'ES', w: 104 });
+const mvRect = r => ({ x0: r[0], x1: r[1], y0: r[2], y1: r[3] });
+const MV_GEO1 = JSON.parse(JSON.stringify({ BS, BS_ROOM, BS_YARD, BS_FIRE, BSX, RD_STORE }));
+const mvFill = (o, v) => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, JSON.parse(JSON.stringify(v))); };
+function mvUse(k) { if (!MVB[k] || !MVB[k].on) k = 'b01'; MV_K = k; const q = MVB[k], P = MV_PL[k], s = q.site && MV_SITES.find(s => s.bk === k);
+  SITES.length = 0; SITES.push(s ? Object.assign({}, s, { id: 'base', n: q.n + ' (ฐาน)', base: 1, bk: undefined, map: undefined, sid: s.id, trv: 'base', tags: ['base'].concat(s.tags) }) : MV_SITES[0], ...MV_SITES.slice(1).filter(s => s.bk !== k));
+  if (!P) { BB_SLOT = MV_SLOT1; for (const [o, n] of [[BS, 'BS'], [BS_ROOM, 'BS_ROOM'], [BS_YARD, 'BS_YARD'], [RD_STORE, 'RD_STORE']]) mvFill(o, MV_GEO1[n]); BSX = JSON.parse(JSON.stringify(MV_GEO1.BSX)); BS_FIRE.splice(0, 2, ...MV_GEO1.BS_FIRE); delete NB.base; }
+  else { const N = NB[P.src], F = P.fence, W0 = P.world; BB_SLOT = Object.assign({}, P.slots, { FN: { pl: 'รอบฐาน', sz: '', out: 1, x: 14, y: 432, w: 632, h: 30 } });
+    mvFill(BS, { hx0: 0, hx1: N.w, hy0: 0, hy1: N.d, T: N.T, fx0: F[0], fx1: F[2], fy0: F[1], fy1: F[3], wx0: W0[0], wx1: W0[2], wy0: W0[1], wy1: W0[3], gate: P.gate, road: [0, 0], porch: [0, 0, 0, 0] });
+    const R1 = {}, Y1 = {}; for (const id in P.slots) (P.slots[id].out ? Y1 : R1)[id] = mvRect(P.slots[id].r); R1.ST = mvRect(P.st.r); mvFill(BS_ROOM, R1); mvFill(BS_YARD, Y1); mvFill(RD_STORE, P.store); BSX = JSON.parse(JSON.stringify(P.x)); BS_FIRE.splice(0, 2, ...P.fire); NB.base = mvNB(P, N, q); }
+  bbIds = Object.keys(BB_SLOT); if (!BB_SLOT[BB_SEL] && BB_SEL !== 'ST' && BB_SEL !== 'CAR') BB_SEL = 'ST'; }
+// the building's own plan with the walls, floors and textures as they are; furniture, fence, car and light are the group's
+function mvNB(P, N, q) { const o = Object.assign({}, N, { n: 'ฐาน', out: 'ลานในรั้ว', world: P.world, lamps: P.lamps, start: P.x.night, exit: P.x.exit, zs: [], far: [[P.world[0] + 1, P.world[1] + 1]] });
+  o.rooms = N.rooms.map(r => { const s = P.names[r.n], id = BB_SLOT[s] || s === 'ST' ? s : 0; return Object.defineProperty(Object.assign({}, r), 'th', { get: () => id === 'ST' ? 'คลัง' : id ? (t => t && t.b ? BB[t.b].n : 'ห้องว่าง')(rdS(id)) : s }); });
+  o.floor = (H, P2) => { N.floor(H, P2); const c = P.car; H.slab(c.x0 - .5, c.y0 - .4, c.x1 + .5, c.y1 + .4, '#5b5c55', 1.5); const [fx, fy] = P.fire; H.stain(6, fx - .6, fy - .6, fx + .6, fy + .6, 'rgba(20,18,16,.5)'); };
+  o.yard = () => { if (P.src === 'house') { for (const x of [.1, 2.7, 5.1]) nbPost(x, -1.9, 2.5); nbDeco({ x0: 0, x1: 5.2, y0: -1.98, y1: -1.82, z0: 2.5, z1: 2.62, solid: 0 }, () => { const m = new PROPS3D.Mesh(); m.box(0, -1.96, 2.5, 5.2, -1.84, 2.62, '#5c4530'); return facesMesh(m.f); }); nbPickets(0, -1.9, 2.6, -1.9, .8); }
+    for (const [x, y] of P.poles) B(0, { x0: x - .07, x1: x + .07, y0: y - .07, y1: y + .07, z1: 3.8, kind: 'post', sight: 0 }); bsCommon(P.car); };
+  return Object.defineProperty(o, 'props', { get: () => mvProps(P) }); }
+// furniture: along the walls of the room that was built, never before a door, never over a window (02 ค3), a 1 m way to every piece kept free (02 ค1)
+function mvProps(P) { const out = [], put = [], hit = (a, b, e = .01) => a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.y0 < b.y1 - e && a.y1 > b.y0 + e;
+  const add = (id, x, y, rot, dark) => { const [w, d] = bsSize(id), t = rot % 180; put.push({ id, x0: x, x1: x + (t ? d : w), y0: y, y1: y + (t ? w : d) }); out.push([id, x, y, rot, dark ? { dark: 1 } : undefined]); };
+  const gaps = DOORS.map(d => ({ x: (d.c0.x0 + d.c0.x1) / 2, y: (d.c0.y0 + d.c0.y1) / 2, ax: d.ax })); for (const b of L[0]) if (b.over && b.z0 >= 2.15 && b.kind !== 'louver' && !WINS.some(w => hit(w, b))) gaps.push({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, ax: b.y1 - b.y0 < .3 ? 'x' : 'y', half: Math.max(b.x1 - b.x0, b.y1 - b.y0) / 2 });
+  const keep = gaps.map(g => { const h = Math.max(.5, g.half || 0); return g.ax === 'x' ? { x0: g.x - h, x1: g.x + h, y0: g.y - 1.05, y1: g.y + 1.05 } : { x0: g.x - 1.05, x1: g.x + 1.05, y0: g.y - h, y1: g.y + h }; }); keep.push({ x0: P.store.x - .8, x1: P.store.x + .8, y0: P.store.y - .8, y1: P.store.y + .8 });
+  for (const [id, x, y, rot] of P.fix) add(id, x, y, rot);
+  const free = (r, mine, slot) => { const s = .1, nx = Math.round((r.x1 - r.x0) / s), ny = Math.round((r.y1 - r.y0) / s), V = new Uint8Array(nx * ny), ok = (x, y) => (x - r.x0 > .42 && r.x1 - x > .42 && y - r.y0 > .42 && (slot.open || r.y1 - y > .42) || gaps.some(g => Math.hypot(g.x - x, g.y - y) < .75)) && !mine.some(q => Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.y0 - y, 0, y - q.y1)) < .45);
+    const G = gaps.filter(g => g.x > r.x0 - .3 && g.x < r.x1 + .3 && g.y > r.y0 - .3 && g.y < r.y1 + .3).map(g => [clamp(g.x, r.x0 + .5, r.x1 - .5), clamp(g.y, r.y0 + .5, r.y1 - .5)]); if (slot.open) G.push([(r.x0 + r.x1) / 2, r.y1 - .1]); if (!G.length) return true;
+    const at = ([x, y]) => clamp(Math.floor((y - r.y0) / s), 0, ny - 1) * nx + clamp(Math.floor((x - r.x0) / s), 0, nx - 1), Q = [at(G[0])]; V[Q[0]] = 1; while (Q.length) { const k = Q.pop(), i = k % nx; for (const n of [i ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (n >= 0 && n < nx * ny && !V[n] && ok(r.x0 + (n % nx + .5) * s, r.y0 + ((n / nx | 0) + .5) * s)) { V[n] = 1; Q.push(n); } }
+    if (!G.every(g => V[at(g)])) return false; return mine.every(q => { for (let k = 0; k < V.length; k++) if (V[k]) { const x = r.x0 + (k % nx + .5) * s, y = r.y0 + ((k / nx | 0) + .5) * s; if (Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.y0 - y, 0, y - q.y1)) < .85) return true; } return false; }); };
+  const place = (slot, r, id0, dark) => { const id = id0.replace('*', ''), [w, d, h] = bsSize(id), T = [], St = .1;
+    if (id0[0] === '*') { for (let y = r.y0 + 1.6; y + d < r.y1 - .9; y += .2) for (let x = r.x0 + 1; x + w < r.x1 - 1; x += .2) T.push([x, y, 0]); } else for (const wl of slot.wl || 'NWES') { const hz = wl === 'N' || wl === 'S', a = hz ? r.x0 : r.y0, e = (hz ? r.x1 : r.y1) - w; for (let u = 0; a + u <= e + .001; u += St) { const v = wl === 'W' || wl === 'E' ? e - u : a + u; T.push(wl === 'N' ? [v, r.y1 - d, 0] : wl === 'S' ? [v, r.y0, 180] : wl === 'W' ? [r.x0, v, 90] : [r.x1 - d, v, 270]); } }
+    for (const [x, y, rot] of T) { const t = rot % 180, q = { id, x0: x, x1: x + (t ? d : w), y0: y, y1: y + (t ? w : d) }; if (put.some(p => hit(p, q)) || keep.some(k => hit(k, q)) || id !== 'chair' && WINS.some(n => h > n.z0 + .05 && hit({ x0: n.x0 - .36, x1: n.x1 + .36, y0: n.y0 - .36, y1: n.y1 + .36 }, q))) continue;
+      const mine = put.filter(p => hit(p, r)).concat([q]); if (!free(r, mine, slot)) continue; add(id, Math.round(x * 100) / 100, Math.round(y * 100) / 100, rot, dark); return true; } return false; };
+  place({ wl: 'WNES' }, BS_ROOM.ST, 'rack'); for (const id of P.src === 'mart' ? ['crate'] : ['boxes', 'rack', 'crate', 'crate']) place({ wl: 'WNES' }, BS_ROOM.ST, id);
+  for (const id in P.slots) { const slot = P.slots[id], s = rdS(id) || { st: 'e' }, lv = s.lv || s.was || 1, room = !slot.out; if (id === 'T') continue;
+    const ids = s.st === 'a' || s.st === 'x' ? (BS_SET[s.b] || (() => []))(lv) : s.st === 'b' ? room ? BS_SET_B.in : BS_SET_B.out : room ? ['floormat', 'crate'] : null; if (!ids) continue;
+    if (!room) { const L2 = []; bsYardRow(BS_YARD[id], ids, L2); for (const [i, x, y, rot] of L2) add(i, x, y, rot, s.st === 'x'); continue; }
+    if (slot.put && (s.b === 'bath')) { for (const [i, x, y, rot] of slot.put) add(i, x, y, rot, s.st === 'x'); if (lv > 2) place(slot, BS_ROOM[id], 'washer'); continue; }
+    for (const i of ids) place(slot, BS_ROOM[id], i, s.st === 'x'); }
+  return out; }
+const mvFresh = k => { const f = bbFresh(); if (k === 'b01') return Object.assign(f, { k }); f.s = {}; for (const id in MV_PL[k].slots) f.s[id] = Object.assign({ st: 'e' }, MV_PL[k].fresh[id]); f.s.FN = { st: 'a', b: 'fence', lv: 1 }; f.k = k; return f; };
+
+// ---------- 5. saves: v27-v35 characters live in B01 and own nothing else ----------
+function mvFix(c) { c.own = c.own || { b01: 1 }; c.old = c.old || {}; c.car = c.car || { fuel: 0 }; c.car.tr = c.car.tr || {}; if (c.base && !c.base.k) c.base.k = 'b01'; mvUse(c.base ? c.base.k : 'b01');
+  if (!c.v36) { c.v36 = 1; c.eq = c.eq || {}; const w = bagKg(c.bag); if (w > BAG_KG) c.kg0 = Math.ceil(w * 10) / 10; } else if (c.kg0 && bagKg(c.bag) <= BAG_KG) delete c.kg0; }
+// at night: things left at an old base do not wait for ever, the bay feeds the house by the sea
+function mvNight() { for (const o of Object.values(CST.old)) for (const id of Object.keys(o)) { let n = 0; for (let i = 0; i < o[id]; i++) if (Math.random() < .1) n++; if (n) mvSub(o, id, n); } }
+function mvMorning(lines) { if (MV_K !== 'b03') return; const n = skBest('fishing') >= 2 ? 2 : 1; mvAdd(CST.store, 'food_fresh_fish', n); lines.push(`ยกยอที่ท่าหลังบ้าน ได้ปลาสด ${n} ตัว`); }
+
+// ---------- 6. clearing a building ----------
+const mvAlive = () => zombies.filter(z => z.state !== 'dead');
+function mvClrStart(s) { RUN.clr = 0; RUN.clrT = 0; if (s.bk && !mvOwned(s) && !mvClear(s.bk) && CST.wantClr === s.bk) RUN.clr = 1; return RUN.clr; }
+function mvZs(L2, nb) { const v = CST.sites[RUN.site.id], P = MV_PL[RUN.site.bk], far = nb.far.slice(0, 2).map(([x, y]) => ({ x, y, face: 0, type: 'walker', outside: 1 })), all = nbZs().concat(far); return v.zl ? all.slice(0, Math.max(1, v.zl)) : all; }
+function mvClrTick(dt) { if (RUN.clr !== 1) return; if (mvAlive().length || game.spawnQ && game.spawnQ.length) { RUN.clrT = 0; return; } if ((RUN.clrT += dt) < 1.2) return; RUN.clr = 2; const v = CST.sites[RUN.site.id]; v.clr = CST.day; delete v.zl; CST.wantClr = null; campLog(`วันที่ ${CST.day}: เคลียร์${RUN.site.n}จนหมด`); campSave(); sfx('qDone', .9); say('เคลียร์หมดแล้ว! ที่นี่ใช้เป็นฐานได้ ออกทางแสงเขียวเพื่อยึด', 5); }
+const mvClrLine = () => { if (RUN.clr === 2) return 'เคลียร์แล้ว: ออกทางแสงเขียวเพื่อยึดเป็นฐาน (E) หรือค้นของต่อ'; const n = mvAlive().length; return `เคลียร์ที่นี่: เหลือซอมบี้ ${n} ตัว${n && n <= 3 ? ' (ตามลูกศรที่พื้น)' : ''}`; };
+function mvClrTarget() { if (RUN.clr === 2) return null; const p = player, a = mvAlive(); if (!a.length || a.length > 3) return null; const z = a.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; return [z.x, z.y]; }
+function mvClrLeave() { const m = RUN.clr; RUN.clr = 0; if (m === 1) { const v = CST.sites[RUN.site.id]; v.zl = mvAlive().length; } return m === 2 ? RUN.site.bk : null; }
+function mvAsk(k) { document.querySelectorAll('#cp .rep').forEach(n => n.remove()); const q = MVB[k], d = document.createElement('div'); d.className = 'rep'; d.innerHTML = `<div class="box"><h2 style="margin:0 0 6px">เคลียร์${q.n}หมดแล้ว</h2><ul><li>อยู่ได้ ${q.cap} คน (ตอนนี้กลุ่มมี ${CST.members.length + 1} คน)</li>${q.sp.map(t => `<li>${t}</li>`).join('')}<li>ยึดแล้วยังไม่ย้ายทันที กลับฐานไปเตรียมของก่อนได้</li><li>ถ้าไม่ยึด อีก ${MV_KEEP} วันซอมบี้จะกลับเข้ามา</li></ul><p style="display:flex;gap:8px;flex-wrap:wrap"><button id="mvYes">ยึดที่นี่เป็นของเรา</button><button class="g" id="mvNo">ยังก่อน</button></p></div>`;
+  $('cp').appendChild(d); $('mvYes').onclick = () => { d.remove(); mvClaim(k); }; $('mvNo').onclick = () => d.remove(); }
+function mvClaim(k) { const c = CST; if (!mvClear(k)) return; c.own[k] = c.day; campLog(`วันที่ ${c.day}: ยึด${MVB[k].n}เป็นของกลุ่ม`); campSave(); sfx('qDone', .8); MV.sel = k; MV.back = c.at === 'base' ? 'base' : 'map'; campRender(); campToast(`ยึด${MVB[k].n}แล้ว · กลับไปที่ฐานแล้วกด "ย้ายฐาน" เพื่อพากลุ่มมา`, 5); }
+
+// ---------- 7. map ----------
+const mvPinTag = s => s.bk && MVB[s.bk] ? ` <span class="mvT ${mvStat(s.bk)}">🏠${MVB[s.bk].cap}</span>` : '';
+const mvPins = () => (MV_K !== 'b01' ? `<div class="pin ${CST.at === 'b01' ? 'here' : ''}" data-id="b01" style="left:${MV_OLD1.x}%;top:${MV_OLD1.y}%"><div class="lb">${CST.at === 'b01' ? '📍 ' : ''}${MV_OLD1.n} (ฐานเก่า)</div><div class="dt"></div></div>` : '') + Object.keys(MVB).filter(k => !MVB[k].on).map(k => `<div class="pin mvL" data-mv="${k}" title="${MVB[k].n}" style="left:${MVB[k].x}%;top:${MVB[k].y}%"><div class="lb">🏠${MVB[k].cap}</div></div>`).join('');
+function mvPinPop(k) { MV.sel = k; MV.plan = null; MV.back = 'map'; campShow('mv'); }
+const mvOldAt = s => { const k = s.old ? 'b01' : s.bk; return k && CST.old[k] && Object.keys(CST.old[k]).length ? k : null; };
+function mvPop(s) { const o = mvOldAt(s), t = o ? `<small>ของที่ทิ้งไว้ ${bbNum(bagKg(CST.old[o]))} กก. (หายไปทีละน้อยทุกคืน)</small><br>` : ''; if (!s.bk || !MVB[s.bk]) return t; const st = mvStat(s.bk); return `<small style="color:#f0d27a">🏠 ใช้เป็นฐานได้ · จุ ${MVB[s.bk].cap} คน · ${MV_ST[st][0]}</small><br>${st === 'zed' ? `<label class="mvC"><input type="checkbox" id="mvW" ${CST.wantClr === s.bk ? 'checked' : ''}>เคลียร์ให้หมดเพื่อยึดเป็นฐาน</label>` : ''}${t}`; }
+const mvPopB = s => (s.id === CST.at && s.bk && mvStat(s.bk) === 'clear' ? '<button id="mvCl">ยึดเป็นฐาน</button>' : '') + (s.id === CST.at && mvOldAt(s) ? '<button id="mvOl">ของที่ทิ้งไว้</button>' : '') + (s.id === CST.at && !s.base && CST.car.at === s.id ? '<button id="mvTr" class="g">ท้ายรถ</button>' : '') + (s.bk && MVB[s.bk] ? '<button id="mvIn" class="g">ดูฐานนี้</button>' : '');
+function mvPopHook(p, s) { const on = (id, f) => { if ($(id)) $(id).onclick = f; }; if ($('mvW')) $('mvW').onchange = e => { CST.wantClr = e.target.checked ? s.bk : null; campSave(); }; on('mvCl', () => { p.remove(); mvClaim(s.bk); }); on('mvOl', () => { p.remove(); MV.tw = mvOldAt(s); campShow('trunk'); }); on('mvTr', () => { p.remove(); MV.tw = 'trunk'; campShow('trunk'); }); on('mvIn', () => { p.remove(); mvPinPop(s.bk); }); }
+function mvOldArrive() { const L2 = qsBagFit(), k = mvOldAt(MV_OLD1); campSave(); if (k) { MV.tw = k; campShow('trunk'); } else campShow('map'); campToast(k ? 'กลับมาถึงฐานเก่า ของบางส่วนยังอยู่' : 'ฐานเก่าว่างเปล่า ไม่เหลืออะไรแล้ว', 4); if (L2.length) campReport('กระเป๋าเต็ม', L2); }
+// two pages: bag | trunk (or what was left at an old base)
+function mvTrunkWin() { const c = CST, old = MV.tw !== 'trunk' && c.old[MV.tw], src = old || trB(), car = c.car.at === c.at;
+  cpV().innerHTML = `<div class="nb"><div class="tabsT"><div class="tb on" style="background:#3d5f86">${old ? 'ของที่ทิ้งไว้' : 'ท้ายรถ'}</div><div class="sp"></div><div class="tb nav" id="mvBk" style="background:#a44a3a">กลับ</div></div><div class="pg" id="cpL"></div><div class="pg" id="cpR"></div></div>`;
+  $('cpL').innerHTML = `<h2>กระเป๋าเป้</h2>${kgBar(c.bag)}${mvGrid(c.bag, 'bag')}${old ? car ? `<h3>ท้ายรถ</h3>${trBar()}${mvGrid(trB(), 'no')}` : '<p>รถไม่ได้จอดที่นี่ ขนได้แค่ในกระเป๋า</p>' : '<p><button id="mvA1">เอาของทั้งหมดใส่ท้ายรถ</button></p><p class="bbHint">ผ้าพันแผล ถ่าน คบไฟ และกระสุนของปืนที่ถือจะติดตัวไว้ แตะของทีละอย่างเพื่อใส่เองได้</p>'}`;
+  $('cpR').innerHTML = old ? `<h2>ของในฐานเก่า</h2><p class="bbHint">แตะของเพื่อขน${car ? 'ขึ้นท้ายรถ (เต็มแล้วลงกระเป๋า)' : 'ใส่กระเป๋า'}</p>${mvGrid(src, 'old')}${Object.keys(src).length ? '<p><button id="mvA2">ขนทั้งหมดเท่าที่ไหว</button></p>' : ''}` : `<h2>ท้ายรถ</h2>${trBar()}${mvGrid(src, 'tr')}${trN() ? '<p><button id="mvA2" class="g">หยิบใส่กระเป๋าเท่าที่ไหว</button></p>' : ''}`;
+  const toCar = (o, id) => { const k = Math.min(o[id] || 0, trRoom(id)); if (k > 0) { mvAdd(trB(), id, k); mvSub(o, id, k); } return k; }, toBag = (o, id) => { let k = 0; while (o[id] > 0) { const t = Object.assign({}, c.bag); t[id] = (t[id] || 0) + 1; if (!campFits(t)) break; c.bag = t; mvSub(o, id, 1); k++; } return k; };
+  const end = k => { if (!k) campToast('ใส่ไม่ได้แล้ว เต็มหรือหนักเกิน'); else sfx('pickup', .5); campSave(); mvTrunkWin(); }, takeOld = id => (car ? toCar(src, id) : 0) + (src[id] ? toBag(src, id) : 0);
+  cpV().querySelectorAll('[data-mt]').forEach(e => e.onclick = () => { const id = e.dataset.id, w = e.dataset.mt; if (w === 'bag' && !old) end(toCar(c.bag, id)); if (w === 'tr') end(toBag(src, id)); if (w === 'old') end(takeOld(id)); });
+  if ($('mvA1')) $('mvA1').onclick = () => { let k = 0; for (const id of Object.keys(c.bag)) if (!mvKeep(id)) k += toCar(c.bag, id); end(k); }; if ($('mvA2')) $('mvA2').onclick = () => { let k = 0; for (const id of Object.keys(src)) k += old ? takeOld(id) : toBag(src, id); end(k); }; $('mvBk').onclick = () => { sfx('page', .4); campShow('map'); }; }
+
+// ---------- 8. drawings: the plan of a new base on the base page, a small one with slot sizes in the list ----------
+const MV_BG = '<rect x="14" y="8" width="632" height="420" fill="#bcb98e"/>';
+function mvSvg() { const P = MV_PL[MV_K], s = P.st, [cx, cy, cw, ch] = P.cr, car = CST.car.at === 'base', on = k => `stroke="${BB_SEL === k ? '#a44a3a' : '#2a261f'}" stroke-width="${BB_SEL === k ? 5 : 2}"`, mx = s.x + s.w / 2;
+  return `${MV_BG}<rect x="${P.bl[0]}" y="${P.bl[1]}" width="${P.bl[2]}" height="${P.bl[3]}" fill="#cbbf9d" stroke="#2a261f" stroke-width="4"/>${P.rooms.map(([t, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="13" fill="#5f5747">${t}</text>`).join('')}
+    <g class="sl" data-slot="ST" role="button" tabindex="0" aria-label="คลัง"><rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" fill="#d8c79c" ${on('ST')}/><g transform="translate(${mx - 38} ${s.y - 56})"><path d="M2 100h72" stroke="#7a5530" stroke-width="4"/><path d="M8 78h20v20h-20zM34 84h16v14h-16zM54 80h16v18h-16z" fill="#a87a48" stroke="#3b2d22" stroke-width="1.5"/></g><text x="${mx}" y="${s.y + s.h - 28}" text-anchor="middle" font-size="17" font-weight="600" fill="#2a261f">คลัง</text><text x="${mx}" y="${s.y + s.h - 10}" text-anchor="middle" font-size="14" fill="#5f5747">ของทั้งฐาน</text></g>
+    <g class="sl" data-slot="CAR" role="button" tabindex="0" aria-label="รถและท้ายรถ"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#a9a598" ${on('CAR')} stroke-dasharray="4 5"/>${car ? `<g transform="translate(${cx + cw / 2 - 38} ${cy + ch / 2 - 34})"><rect x="0" y="4" width="76" height="34" rx="8" fill="#a8322a" stroke="#2a261f" stroke-width="2"/><rect x="14" y="8" width="12" height="26" rx="3" fill="#33424a"/><rect x="48" y="8" width="10" height="26" rx="3" fill="#33424a"/></g>` : ''}<text x="${cx + cw / 2}" y="${cy + ch / 2 + (car ? 24 : 5)}" text-anchor="middle" font-size="13" fill="#2a261f">${car ? 'รถ ' + Math.round(CST.car.fuel * 100) + '%' + (trN() ? ' · มีของ' : '') : 'ที่จอดรถ (ว่าง)'}</text></g>`; }
+function mvPrev(k) { const P = MV_PL[k], SL = P ? P.slots : MV_SLOT1, F = P ? P.fresh : bbFresh().s, box = (q, t, f, d) => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${f}" stroke="#2a261f" stroke-width="2" ${d ? 'stroke-dasharray="8 6"' : ''}/><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + 7}" text-anchor="middle" font-size="19" font-weight="600" fill="#2a261f">${t}</text>`, bad = q => `<text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + 27}" text-anchor="middle" font-size="16" fill="#a32a1c">เสีย</text>`;
+  const c = P ? { x: P.cr[0], y: P.cr[1], w: P.cr[2], h: P.cr[3] } : { x: 440, y: 206, w: 190, h: 72 }, s = P ? P.st : { x: 530, y: 46, w: 100, h: 150 };
+  return `<svg class="mvPv" viewBox="0 0 660 440" preserveAspectRatio="xMidYMid meet" aria-label="ผังย่อ">${MV_BG}${P ? `<rect x="${P.bl[0]}" y="${P.bl[1]}" width="${P.bl[2]}" height="${P.bl[3]}" fill="#cbbf9d" stroke="#2a261f" stroke-width="4"/>` : ''}${box(s, 'คลัง', '#d8c79c')}${box(c, 'รถ', '#a9a598', 1)}${Object.entries(SL).filter(([id]) => id !== 'FN').map(([id, q]) => { const f = F[id] || { st: 'e' }; return box(q, f.b ? BB[f.b].n.replace('ห้อง', '') : BB_SZ[q.sz], f.st === 'a' ? '#f7f0dc' : f.st === 'x' ? '#e3cfc2' : q.out ? '#cfd0a4' : '#e4d9bd', f.st === 'e') + (f.st === 'x' ? bad(q) : ''); }).join('')}</svg>`; }
+
+// ---------- 9. window: 12 bases on the left, the chosen one on the right ----------
+const mvN = k => { const SL = MV_PL[k] ? MV_PL[k].slots : MV_SLOT1, n = { s: 0, m: 0, l: 0 }; for (const id in SL) if (id !== 'FN') n[SL[id].sz]++; return n; };
+function mvWin() { const c = CST, sc = $('cpL') ? $('cpL').scrollTop : 0, back = () => { MV.plan = null; sfx('page', .4); if (CP_VIEW === 'mv' || MV.back === 'map') campShow('map'); else { CP_TAB = MV.back || 'home'; campBase(); } };
+  cpV().innerHTML = `<div class="nb"><div class="tabsT"><div class="tb on" style="background:#8a4f2a">ฐานบนเกาะ</div><div class="sp"></div><div class="tb nav" id="mvBk" style="background:#a44a3a">กลับ</div></div><div class="pg" id="cpL"></div><div class="pg" id="cpR"></div></div>`; $('mvBk').onclick = back; const re = () => { CP_VIEW === 'mv' ? mvWin() : campBase(); };
+  $('cpL').innerHTML = `<h2>ฐาน 12 แห่ง · กลุ่มของเรา ${c.members.length + 1} คน</h2><p class="bbHint">ยึดได้เฉพาะอาคารที่มีอยู่แล้ว ต้องเคลียร์ซอมบี้ให้หมดก่อน</p>${Object.keys(MVB).map(k => { const q = MVB[k], st = mvStat(k); return `<div class="bbJ pick mvR ${k === MV.sel ? 'mgOn' : ''} ${st === 'lock' ? 'lk' : ''}" data-k="${k}"><span class="mvNo">${q.no}</span><div><b>${q.n}</b><small>${q.d} · ${q.cap} คน${q.st ? ' · ฐานยุทธศาสตร์' : ''}</small></div><span class="mvS" style="background:${MV_ST[st][1]}">${MV_ST[st][0]}</span></div>`; }).join('')}`;
+  $('cpL').scrollTop = sc; $('cpL').querySelectorAll('.mvR').forEach(e => e.onclick = () => { MV.sel = e.dataset.k; MV.plan = null; sfx('page', .3); re(); });
+  const k = MV.sel, q = MVB[k], st = mvStat(k), R = $('cpR'); if (MV.plan === k && st === 'own' && c.at === 'base') return mvPlan(k, R, re);
+  if (st === 'lock') { R.innerHTML = `<h2>${q.n}</h2>${bbTag('ฐานที่ ' + q.no)}${bbTag(q.d)}${bbTag('จุ ' + q.cap + ' คน')}${q.st ? bbTag('ฐานยุทธศาสตร์') : ''}${q.st ? `<p>ของเฉพาะตัว: <b>${q.st}</b> อัปเกรดได้ถึงระดับ 5 และหายไปเมื่อย้ายออก</p>` : ''}<p>ที่นี่ยังไม่มีอาคาร 3D จึงยังเข้าไปเคลียร์ไม่ได้ในเดโมนี้</p>`; return; }
+  const n = mvN(k), km = k === MV_K ? 0 : siteKm(siteById(c.at) || SITES[0], mvPos(k)), lo = c.old[k] && Object.keys(c.old[k]).length;
+  R.innerHTML = `<h2>${q.n}</h2>${bbTag('ฐานที่ ' + q.no)}${bbTag(q.d)}${bbTag('จุ ' + q.cap + ' คน')}${km ? bbTag(km + ' กม. จากที่นี่') : ''}${mvPrev(k)}<p class="mvZ">ช่องสร้าง: เล็ก ${n.s} · กลาง ${n.m} · ใหญ่ ${n.l} · มีคลัง ห้องวิทยุ และที่จอดรถ</p><ul class="mvU">${q.sp.map(t => `<li>${t}</li>`).join('')}</ul>${q.as ? `<p class="bbHint">อาคารนี้ใช้แทน "${q.as}" ในผังฐาน 12 แห่งไปก่อน จนกว่าจะมีอาคารจริง</p>` : ''}${lo ? `<p>ของที่ทิ้งไว้ที่นี่ ${bbNum(bagKg(c.old[k]))} กก.</p>` : ''}
+    ${st === 'now' ? '<p><b>กลุ่มอยู่ที่นี่ตอนนี้</b></p>' : ''}${st === 'zed' ? `<p>มีซอมบี้อยู่ข้างใน ต้องไปเคลียร์ให้หมดก่อน${(c.sites[q.site] || {}).zl ? ` (เหลือ ${c.sites[q.site].zl} ตัวจากครั้งก่อน)` : ''}</p><p><button id="mvGo">${c.at === q.site ? 'เข้าไปเคลียร์' : 'ตั้งเป้าเคลียร์ แล้วเปิดแผนที่'}</button></p>` : ''}${st === 'clear' ? (c.at === q.site ? '<p><button id="mvCl2">ยึดเป็นฐาน</button></p>' : `<p>เคลียร์แล้ว ต้องกลับไปยึดภายในวันที่ ${c.sites[q.site].clr + MV_KEEP}</p>`) : ''}${st === 'own' ? c.at === 'base' ? '<p><button id="mvPl">วางแผนย้ายมาที่นี่</button></p>' : '<p>กลับไปที่ฐานก่อน แล้วจึงพากลุ่มย้ายมาได้</p>' : ''}`;
+  if ($('mvGo')) $('mvGo').onclick = () => { c.wantClr = k; campSave(); if (c.at === q.site) campEnterSite(siteById(q.site)); else { campShow('map'); campToast(`ไปที่ "${q.n}" บนแผนที่ แล้วเคลียร์ให้หมด`, 4); } }; if ($('mvCl2')) $('mvCl2').onclick = () => mvClaim(k); if ($('mvPl')) $('mvPl').onclick = () => { MV.plan = k; MV.mode = c.car.at === 'base' ? 'car' : 'walk'; sfx('page', .4); re(); }; }
+
+// ---------- 10. the move ----------
+const MV_CAT = { quest: 'ของเควส', food: 'อาหาร/น้ำ', med: 'ยา', ammo: 'กระสุน', weap: 'อาวุธ', build: 'ของสร้างพิเศษ', parts: 'ชิ้นส่วน', tool: 'เครื่องมือ', fuel: 'เชื้อเพลิง', book: 'หนังสือ', etc: 'อื่นๆ' };
+const mvCat = id => { const c = itm(id).cat; return /^(melee|pistol|long|throw)$/.test(c) ? 'weap' : MV_CAT[c] ? c : 'etc'; };
+const MV_X = { radio: 'build_tech_radio', shop: 'tool_open_wrench', filter: 'build_water_filter', garden: 'build_soil', rain: 'build_water_drum', gen: 'build_power_generator_small' };   // special pieces that come out whole when a room is taken apart
+const mvRaze = () => { const b = CST.base; let p = 0, n = 0; const x = {}; for (const id of bbIds) { const s = b.s[id]; if (id === 'FN' || !s.b || s.st === 'e') continue; if (s.st === 'x') { p += 3; n++; continue; } p += Math.floor(BB[s.b].p / 2); n++; if (s.st === 'a' && MV_X[s.b]) mvAdd(x, MV_X[s.b], 1); } return { p, n, x }; };
+const MV_SEAT = 5, MV_ARM = 15;   // people in the car, kg one person carries on the road
+function mvCalc(k) { const c = CST, car = MV.mode === 'car', km = siteKm(SITES[0], mvPos(k)), n = c.members.length + 1, trips = car ? Math.ceil(n / MV_SEAT) : 0, legs = car ? trips * 2 - 1 : 1, rz = mvRaze(), pool = Object.assign({}, c.store); let left = c.base.left; if (MV.raze) { left += rz.p; for (const id in rz.x) mvAdd(pool, id, rz.x[id]); }
+  mvAdd(pool, 'parts_metal_scrap', Math.floor(left / 2)); if (car) for (const [id, m] of Object.entries(trB())) mvAdd(pool, id, m);
+  const cap = c.members.filter(m => m.hp > 30).length * MV_ARM + (car ? TR_KG * trips : 0), ord = MV.ord || (MV.ord = Object.keys(MV_CAT)), take = {}, rest = {}, by = {}; let kg = 0;
+  for (const ct of ord) for (const id of Object.keys(pool).filter(id => mvCat(id) === ct).sort((a, b) => itKg(a) - itKg(b))) { const w = itKg(id), g = by[ct] = by[ct] || { all: 0, got: 0, kg: 0 }, m = MV.off[ct] ? 0 : Math.min(pool[id], Math.max(0, Math.floor((cap - kg + 1e-6) / w))); g.all += pool[id]; g.got += m; g.kg += m * w; kg += m * w; mvAdd(take, id, m); mvAdd(rest, id, pool[id] - m); }
+  const hrs = km * legs / (car ? 54 : 6) + (car ? trips * .5 : 0) + (MV.raze ? Math.ceil(rz.n * 2 / n * 2) / 2 : 0); return { car, km, trips, legs, fuel: car ? km * legs / 60 : 0, hrs, cap, kg, take, rest, by, rz, n, ord }; }
+function mvBlock(k, M) { const c = CST, L2 = []; if (c.base.fight || c.base.raid) L2.push('มีข่าวว่าฐานจะถูกบุก รับมือให้ผ่านก่อน'); if (c.members.some(m => m.away)) L2.push('ยังมีคนอยู่ข้างนอก รอให้กลับมาก่อน'); if (M.n > MVB[k].cap) L2.push(`ที่นั่นอยู่ได้แค่ ${MVB[k].cap} คน`); if (M.car && c.car.at !== 'base') L2.push('รถไม่ได้อยู่ที่ฐาน'); else if (M.car && c.car.fuel < M.fuel) L2.push(`น้ำมันไม่พอ ต้องใช้ ${Math.round(M.fuel * 100)}% มี ${Math.round(c.car.fuel * 100)}%`); if (c.hour + M.hrs > 22 || c.hour < 5) L2.push('วันนี้ไม่ทันก่อนมืดมาก นอนแล้วออกแต่เช้า'); if (c.hunger < 10 || c.thirst < 10) L2.push('คุณหิวหรือกระหายเกินไป กินก่อนออกเดินทาง'); return L2; }
+function mvPlan(k, R, re) { const M = mvCalc(k), q = MVB[k], why = mvBlock(k, M), hm = h => `${Math.floor(h)} ชม. ${Math.round(h % 1 * 60)} นาที`, sc = MV.scr || 0;
+  R.innerHTML = `<h2>ย้ายไป${q.n}</h2><div class="mvM"><button class="${M.car ? 'on' : ''}" data-m="car">ขับรถ</button><button class="${M.car ? '' : 'on'}" data-m="walk">เดินทั้งกลุ่ม</button></div><p>${M.km} กม. · ใช้เวลา ${hm(M.hrs)}${M.car ? ` · ขับ ${M.trips} เที่ยว น้ำมัน ${Math.round(M.fuel * 100)}%` : ''}${MV.raze && M.rz.n ? ' (รวมเวลารื้อ)' : ''}</p>
+    <label class="mvC"><input type="checkbox" id="mvRz" ${MV.raze ? 'checked' : ''}><span>รื้อของที่สร้างไว้ก่อนไป (${M.rz.n} อย่าง) ได้ชิ้นส่วนคืนครึ่งหนึ่ง ${M.rz.p} แต้ม${Object.keys(M.rz.x).length ? ' และ' + mvNames(Object.entries(M.rz.x)) : ''}</span></label>
+    <div class="kgB"><div class="kgT"><span>ขนไปได้${M.car ? ' (คนช่วยแบก + ท้ายรถ)' : ' (คนละ ' + MV_ARM + ' กก.)'}</span><b>${bbNum(M.kg)} / ${M.cap} กก.</b></div>${bar(M.cap ? M.kg / M.cap * 100 : 0, '#5a7a3a')}</div><p class="bbHint">ขนตามลำดับจากบนลงล่าง แตะชื่อเพื่อเอาหรือไม่เอา กด ▲ เพื่อเลื่อนขึ้นก่อน กระเป๋าของคุณติดตัวไปอยู่แล้ว</p>
+    ${M.ord.filter(ct => M.by[ct]).map(ct => { const g = M.by[ct]; return `<div class="bbJ mvI ${MV.off[ct] ? 'lk' : ''}"><div data-c="${ct}"><b>${MV.off[ct] ? '☐' : '☑'} ${MV_CAT[ct]}</b><small>${g.got}/${g.all} ชิ้น · ${bbNum(g.kg)} กก.${g.got < g.all ? ` · <span style="color:#a32a1c">ทิ้งไว้ ${g.all - g.got}</span>` : ''}</small></div><button class="g" data-u="${ct}" aria-label="เลื่อนขึ้น">▲</button></div>`; }).join('') || '<p>คลังว่าง ไม่มีอะไรต้องขน</p>'}
+    <div class="bbN">ทุกคนไปด้วย · ห้องและรั้วที่สร้างไว้หายไป · ของที่ขนไม่หมดยังอยู่ที่ฐานเก่า กลับมาเอาได้ แต่จะหายไปทีละน้อย</div>${why.map(t => `<p>${bbNo(t)}</p>`).join('')}<p><button id="mvDo" ${why.length ? 'disabled' : ''}>ออกเดินทาง ย้ายฐาน</button> <button class="g" id="mvCx">ยังก่อน</button></p>`;
+  R.scrollTop = sc; const again = () => { MV.scr = R.scrollTop; re(); }; R.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { MV.mode = b.dataset.m; again(); }); $('mvRz').onchange = e => { MV.raze = e.target.checked ? 1 : 0; again(); };
+  R.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { MV.off[b.dataset.c] = !MV.off[b.dataset.c]; again(); }); R.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const vis = MV.ord.filter(ct => M.by[ct]), i = vis.indexOf(b.dataset.u); if (i > 0) { const a = MV.ord.indexOf(vis[i - 1]); MV.ord.splice(MV.ord.indexOf(b.dataset.u), 1); MV.ord.splice(a, 0, b.dataset.u); } again(); });
+  $('mvCx').onclick = () => { MV.plan = null; MV.scr = 0; re(); }; $('mvDo').onclick = () => mvGo(k); }
+function mvGo(k) { const c = CST, M = mvCalc(k); if (mvBlock(k, M).length || !c.own[k]) return; const from = MV_K, q = MVB[k], src = from === 'b01' ? 'b01' : MVB[from].site;
+  const lines = [`ย้ายกลุ่มมาอยู่ที่${q.n}แล้ว (${M.n}/${q.cap} คน)`]; if (Object.keys(M.take).length) lines.push(`ขนของมาได้ ${bbNum(M.kg)} กก.`); if (MV.raze && M.rz.n) lines.push(`รื้อฐานเก่า ได้ชิ้นส่วนคืน ${M.rz.p} แต้ม`); if (Object.keys(M.rest).length) lines.push(`ทิ้งไว้ที่${MVB[from].pn || MVB[from].n} ${bbNum(bagKg(M.rest))} กก. กลับไปขนได้ แต่จะหายไปทีละน้อย`);
+  const o = c.old[from] = c.old[from] || {}; for (const id in M.rest) mvAdd(o, id, M.rest[id]); c.store = M.take; if (c.old[k]) { for (const id in c.old[k]) mvAdd(c.store, id, c.old[k][id]); delete c.old[k]; lines.push('ของที่เคยทิ้งไว้ที่นี่กลับมาเป็นของเรา'); }
+  if (M.car) c.car.tr = {}; else if (c.car.at === 'base') { c.car.at = src; lines.push('รถยังจอดอยู่ที่ฐานเก่า ต้องกลับไปเอา'); }
+  for (const m of c.members) { if (m.job !== 'guard' && m.job !== 'scav') m.job = 'rest'; m.morale = clamp(m.morale + 5, 0, 100); } const hot = c.base.hot; c.base = mvFresh(k); c.base.hot = hot && hot.id !== q.site ? hot : null; mvUse(k); if (c.car.at === q.site) c.car.at = 'base'; if (M.car) { c.car.fuel = Math.max(0, c.car.fuel - M.fuel); c.car.at = 'base'; }
+  lines.push('ทุกคนมีกำลังใจขึ้น (+5) เริ่มจัดห้องใหม่ได้ที่แท็บฐาน'); c.mvMsg = lines; c.at = src; c.stats.moves = (c.stats.moves || 0) + 1; campLog(`วันที่ ${c.day}: ย้ายฐานไป${q.n}`); MV.plan = null; MV.scr = 0; BB_SEL = 'ST';
+  const own = M.km / (M.car ? 54 : 6); if (M.hrs - own > .01) campAdvance(M.hrs - own, false); if (c.hp <= 0) return campDie('ล้มลงระหว่างย้ายฐาน', 'ร่างกายทนการเดินทางไม่ไหว'); campSave(); campTravel(SITES[0], M.car ? 'car' : 'walk', M.km); }
+(function () { const s = document.createElement('style'); s.textContent = `#cp .kgB,#rbag .kgB{margin:6px 0 8px;font-size:13px}#cp .kgT,#rbag .kgT{display:flex;justify-content:space-between;font-size:14px}#rbag .bar{height:7px;background:#8f8468;border-radius:4px;overflow:hidden;margin-top:4px}#rbag .bar i{display:block;height:100%}.kgB .no{color:#a32a1c}
+#rbag .trk{justify-content:space-between;flex-wrap:wrap}#rbag .trk button{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:8px 14px;border:0;border-radius:7px;background:#c9a24a;color:#1a1408;cursor:pointer}
+#cp .mvUn{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#3d5f86;color:#fff;border-radius:6px;padding:6px 10px;margin:0 0 8px;font-size:14px}#cp h2.bbPT{display:flex;align-items:center;gap:10px;justify-content:space-between}#cp .mvTo{font-size:14px;padding:6px 14px;min-height:44px;white-space:nowrap}
+#cp .mvR{padding:4px 10px}#cp .mvR.lk,#cp .mvI.lk{opacity:.62}#cp .mvNo{width:28px;height:28px;border-radius:50%;background:#5a4a30;color:#f3e7cf;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}#cp .mvS{color:#fff;font-size:12.5px;border-radius:10px;padding:2px 10px;white-space:nowrap}
+#cp .mvPv{display:block;width:100%;max-height:230px;margin:6px 0}#cp .mvZ{margin:4px 0;font-weight:600}#cp .mvU{margin:4px 0 8px;padding-left:20px}#cp .mvC{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}#cp .mvC input{width:22px;height:22px;flex:none}#cp .mvM{display:flex;gap:8px}#cp .mvM button{background:#c9bd9f;border:2px solid #8f8468}#cp .mvM .on{background:#efe6cf;border-color:#a44a3a}
+#cp .mvI>div{cursor:pointer;min-height:44px;display:flex;flex-direction:column;justify-content:center}#cp .mvI button{min-width:44px;padding:4px}#cp .mvT{border-radius:8px;padding:0 5px;margin-left:3px;background:#a32a1c;color:#fff}#cp .mvT.clear{background:#9a6a1e}#cp .mvT.own{background:#2f6a68}#cp .pin.mvL .lb{background:rgba(60,58,52,.82);border-color:#8f8a7c;color:#d8d2c4;font-size:12px;padding:1px 6px}`; document.head.appendChild(s); })();
 
 reset(); requestAnimationFrame(frame);
 window.__headScreen = () => { const z = zombies.find(z => z.state !== 'dead'); if (!z) return null; const gj = zGeom(z); return [gj.head[0], gj.head[1]]; };
