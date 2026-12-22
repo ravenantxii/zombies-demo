@@ -28,7 +28,7 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 <canvas id="c" width="1280" height="720" style="background:transparent"></canvas>
 <div id="ver" style="position:fixed;right:10px;bottom:8px;z-index:10;font:13px system-ui,sans-serif;color:#c9c3b3;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;pointer-events:none">v21 · ตัวละคร: กำลังโหลด…</div>
 <div id="card" class="ov"><div class="box" style="max-width:760px;max-height:94vh;overflow:auto">
-<h1>เดโม 3D จริง (three.js/WebGL) · v37b · แผงทดสอบ</h1>
+<h1>เดโม 3D จริง (three.js/WebGL) · v37c · แผงทดสอบ</h1>
 <div style="background:#2a2418;border:1px solid #c9a24a;border-radius:8px;padding:12px 16px;margin:8px 0 12px">
 <b style="font-size:19px;color:#f0d27a">ใหม่ v35: เกมเต็ม "เอาชีวิตรอดบนเกาะบุหลัน" + สถานที่ใหม่ให้สำรวจ (ทดลอง)</b>
 <p style="color:#d8ccb0">สร้างตัวละคร (เซฟอัตโนมัติ 1 ช่อง) → ฐาน: สร้างและอัปเกรดห้อง มอบคนประจำ คุยและแลกของกับเพื่อนร่วมฐาน คราฟต์/ซ่อมของ กิน ดื่ม นอน → แผนที่โลก เลือกที่หมาย 7 แห่ง → ฉากเดินทาง + อีเวนต์ระหว่างทาง → สถานที่ 3D ค้นของ สู้ ออกทางแสงเขียว → ไปต่อหรือกลับฐาน → อยู่ให้รอดนานที่สุด ตายแล้วตัวละครจบ</p>
@@ -4502,13 +4502,18 @@ function sfx(kind, vol = 1) { if (!AC || muted) return; if (ZSND[kind]) vol *= .
 // The aim cursor is a virtual point (AIM.x/y) = real mouse + offset. Over an enemy the offset soaks up part of every mouse move, so
 // aiming slows down there (rule 07 ช3); away from enemies the offset melts back to zero. The OS cursor is hidden while playing.
 function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
-addEventListener('keydown', e => { if (e.code === 'Tab') { e.preventDefault(); togglePanel(); return; } if (e.code === 'KeyB' && e.shiftKey && !keys[e.code]) { GRID_ON = !GRID_ON; document.getElementById('gT').checked = GRID_ON; try { localStorage.setItem('tdp_grid', GRID_ON ? '1' : '0'); } catch (_) { } }
+// v37c: the keyboard always belongs to the picture on screen. The travel and story scenes run in a frame and take the keyboard; a hidden frame kept it
+// (nothing moved after arriving at any place). And keys typed in a text box or pressed while a window is open must not fire in the game later.
+const typing = e => { const t = e.target; return !!t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' && /^(text|search|)$/.test(t.type || '')); };
+function keysHome() { const a = document.activeElement; if (a && a.tagName === 'IFRAME') { a.blur(); keys = {}; } window.focus(); }
+function inputFresh() { keysHome(); keys = {}; pressed = {}; mouse.l = mouse.r = 0; }   // a new scene starts with nothing pressed
+addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'Tab') { e.preventDefault(); togglePanel(); return; } if (e.code === 'KeyB' && e.shiftKey && !keys[e.code]) { GRID_ON = !GRID_ON; document.getElementById('gT').checked = GRID_ON; try { localStorage.setItem('tdp_grid', GRID_ON ? '1' : '0'); } catch (_) { } }
   if (e.code === 'KeyG' && !keys[e.code]) setGrade((GRADE + (e.shiftKey ? GRADES.length - 1 : 1)) % GRADES.length);
   if (e.code === 'KeyM' && !keys[e.code]) { muted = !muted; if (master) master.gain.value = muted ? 0 : .55; say(muted ? 'ปิดเสียง (M)' : 'เปิดเสียง (M)', 1.2); }
   if (e.code === 'KeyH' && !keys[e.code]) document.getElementById('help').classList.toggle('hide');
   if (e.code === 'KeyI' && !keys[e.code] && running) toggleBag();
   if (e.code === 'Space') e.preventDefault();
-  if (!keys[e.code]) pressed[e.code] = 1; keys[e.code] = 1; ensureAudio(); });
+  if (!keys[e.code] && running) pressed[e.code] = 1; keys[e.code] = 1; ensureAudio(); });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 cv.addEventListener('mousemove', e => { let x, y; if (locked()) { const r = cv.getBoundingClientRect(); x = clamp(mouse.x + e.movementX * W / r.width, 0, W - 1); y = clamp(mouse.y + e.movementY * H / r.height, 0, H - 1); } else [x, y] = toCanvas(e); const dx = x - mouse.x, dy = y - mouse.y; mouse.x = x; mouse.y = y;
   if (alMouse(dx, dy)) return;   // v22c trial: Q held while aiming = pick aim level, the line stays put
@@ -5515,7 +5520,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); if (m.tw) { m.
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies, RUN.raid ? RD.guards.concat(RD.caps || []) : []).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v37b three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v37c three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -5869,7 +5874,7 @@ function frame(now) { if (window.__PAUSE || MG.open) {   // v32: a minigame cove
   try { frameBody(now); } catch (e) { FRAME_ERR.n++; if (FRAME_ERR.n < 6) console.error('frame error (game keeps running)', e); FRAME_ERR.last = String(e && e.stack || e); } }
 const FRAME_ERR = { n: 0, last: '' };
 function frameBody(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.min(.05, (now - last) / 1000); last = now; if (running && document.activeElement && document.activeElement.tagName === 'IFRAME') keysHome();
   if (running && !ZB.body) { game.t += dt; updatePlayer(dt); updateZombies(dt); runTick(dt);
     for (const t of tracers) t.life -= dt; tracers = tracers.filter(t => t.life > 0);
     for (const b of blood) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vz -= 9 * dt; b.z = Math.max(0, b.z + b.vz * dt); } blood = blood.filter(b => b.life > 0);
@@ -5930,7 +5935,7 @@ function syncLightUI() { $('dayT').checked = DAY; $('powT').checked = POWER; }
 $('dayT').onchange = () => { DAY = $('dayT').checked; }; $('powT').onchange = () => { POWER = $('powT').checked; };
 for (const t of ['walker', 'fast', 'crawler']) $('add_' + t).onclick = () => { if (!ZOMBIES_ON) { ZOMBIES_ON = true; zT.checked = true; try { localStorage.setItem('tdp_zombies', '1'); } catch (_) { } } const z = spawnOutside(t, true); if (z) say('ซอมบี้' + ZTYPE[t].name + ' มาจากลานด้านนอก (ไม่เกิดจากที่ว่าง)', 2.4); togglePanel(); };
 function start() { RUN.on = 0; GRID_ON = $('gT').checked; try { localStorage.setItem('tdp_grid', GRID_ON ? '1' : '0'); } catch (_) { } PROPS_ON = $('pT').checked; try { localStorage.setItem('tdp_props', PROPS_ON ? '1' : '0'); } catch (_) { } ZOMBIES_ON = zT.checked; try { localStorage.setItem('tdp_zombies', ZOMBIES_ON ? '1' : '0'); } catch (_) { }
-  reset(); $('card').classList.add('hide'); $('dead').classList.add('hide'); $('bag').classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); }
+  reset(); $('card').classList.add('hide'); $('dead').classList.add('hide'); $('bag').classList.add('hide'); running = true; inputFresh(); last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); }
 $('go').onclick = start; $('again').onclick = start; $('cont').onclick = () => { togglePanel(); enterFS(); };
 function togglePanel() { if (plWants()) return playSet(); const c = $('card'); if (c.classList.contains('hide')) { wantLock = false; unlockAll(); c.classList.remove('hide'); running = false; $('go').textContent = 'เริ่มรอบใหม่'; } else if (player && $('cont').classList.contains('hide') === false) { c.classList.add('hide'); running = true; last = performance.now(); } }
 function toggleBag() { if (RUN.on) return runToggleBag(); const b = $('bag'); if (b.classList.contains('hide')) { wantLock = false; unlockAll(); renderBag(); b.classList.remove('hide'); running = false; } else { b.classList.add('hide'); running = true; last = performance.now(); enterFS(); } }
@@ -6799,7 +6804,7 @@ function runSearch(all) { if (!RUN.on) return; if (RUN.site) return campSearch(a
   RUN.st.boxes = all.length; }
 // ---------- start / reset ----------
 function runStart() { RUN.on = 1; RUN.site = null; RUN.raid = 0; campRestoreRI(); MAP_ID = 'wh'; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = false; POWER = false; syncLightUI();
-  reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('qNew', .7); }
+  reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; inputFresh(); last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('qNew', .7); }
 function runReset() { if (!RUN.on) return; if (RUN.site) return campExpReset(); const p = player;
   Object.assign(RUN, { t: 0, end: null, q: {}, has: { pistol: 1, bat: 1 }, inv: { food: 1 }, st: { kills0: 0, searched: 0, found: 0, shots: 0, boxes: RUN.st.boxes || 0 }, spT: 45, wave: 0, prevAm: {} });
   p.x = 9; p.y = -3.0; p.face = Math.PI / 2; p.weapon = 'bat'; p.bandages = 1; p.cells = []; p.torches = 0; p.stones = 2; p.batt = .35; p.battGrade = 'zn';
@@ -7264,7 +7269,7 @@ function campTravel(s, mode, km) { const c = CST; c.stats.trips++; CP_TRV = { s,
   cpV().innerHTML = `<div style="position:absolute;inset:0;background:#000"><iframe id="cpTrv" title="เดินทาง"></iframe><button class="g trvskip" id="cpSkip">ข้าม (Space)</button></div>`;
   $('cpTrv').srcdoc = TRAVEL_HTML; $('cpSkip').onclick = () => { try { const w = $('cpTrv').contentWindow; w.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' })); } catch (_) { } };
   setTimeout(() => { try { $('cpTrv').contentWindow.focus(); } catch (_) { } }, 300); if (bye) campToast(bye, 5); }
-window.campTravelDone = function () { if (CP_VIEW !== 'travel' || !CP_TRV) return; const T = CP_TRV; CP_TRV = null;
+window.campTravelDone = function () { if (CP_VIEW !== 'travel' || !CP_TRV) return; const T = CP_TRV; CP_TRV = null; keysHome();
   try { const o = JSON.parse(localStorage.getItem(window.CAMP_SAVE_KEY)); if (o) { CST = o; campFix(); } } catch (_) { }   // events may have changed hp, bag, members (events.js saved them)
   if (CST.hp <= 0) return campDie('ตายระหว่างทาง', 'ถนนบนเกาะไม่เคยปลอดภัย');
   CST.at = T.s.id; campSave();
@@ -7291,7 +7296,7 @@ function campBagLeft() { const c = CST, p = player, row = (sl, key, th) => { con
 function campEnterSite(s) { const c = CST; RUN.raid = 0; if (!RI_ORIG) { RI_ORIG = Object.assign({}, RI); WEAP_ORIG = {}; for (const k in WEAP) WEAP_ORIG[k] = { name: WEAP[k].name, mag: WEAP[k].mag }; } c.at = s.id; const v = c.sites[s.id] = c.sites[s.id] || { n: 0 }; v.n++; c.stats.sites++;
   RUN.on = 1; RUN.site = s; MAP_ID = s.map; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = isDay(c.hour); POWER = c.day < c.blackout && (s.map === 'wh' || nbHas(s.map)); syncLightUI();
   campBuildRI(); c.inSite = 1; campSave(); campHide();
-  reset(); if (dayUp()) player.flash = false; for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('qNew', .6); }
+  reset(); if (dayUp()) player.flash = false; for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; inputFresh(); last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('qNew', .6); }
 // the backpack inside a site: engine counters for what the 3D game already uses, RUN.inv for everything else (RI rebuilt per visit)
 function campBuildRI() { for (const k of Object.keys(RI)) delete RI[k]; const c = CST, gunAm = {};
   for (const sl of ['pistol', 'long']) { const id = c.eq[sl]; if (id && GUNS[id]) { const G = GUNS[id]; if (!gunAm[G.am]) gunAm[G.am] = G.k; } }
@@ -8394,7 +8399,7 @@ const rdUrgBtn = () => CST.base.fight ? '<p><button class="r" id="rdGoB">' + (bn
 function rdStart(night) { const c = CST; if (!RI_ORIG) { RI_ORIG = Object.assign({}, RI); WEAP_ORIG = {}; for (const k in WEAP) WEAP_ORIG[k] = { name: WEAP[k].name, mag: WEAP[k].mag }; }
   RD = { hum: bnIs() ? 1 : 0, caps: [], on: 1, night: !!night, map0: MAP_ID === 'base' ? 'wh' : MAP_ID, t: 0, guards: [], segs: [], q: [], wi: 0, wt: 7, n: rdTotal(), dead0: 0, lost: [], fixed: 0, used: {}, done: 0, doneT: 0, inT: 0, hitT: {}, kills: 0, total: rdTotal() };
   RUN.on = 1; RUN.raid = 1; RUN.site = Object.assign({}, siteById('base'), { map: 'base', danger: 2, tier: 1, loot: 'grocery' }); MAP_ID = 'base'; GRID_ON = false; PROPS_ON = true; ZOMBIES_ON = true; DAY = isDay(c.hour); POWER = bbPower().cap > 0; syncLightUI();
-  campBuildRI(); campSave(); campHide(); reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('stingD', .8); }
+  campBuildRI(); campSave(); campHide(); reset(); for (const id of ['card', 'dead', 'bag', 'rbag']) $(id) && $(id).classList.add('hide'); running = true; inputFresh(); last = performance.now(); ensureAudio(); $('cont').classList.remove('hide'); enterFS(); sfx('stingD', .8); }
 function rdReset() { const p = player, c = CST, W2 = rdOut(), post = BSX.post, tw = BS_YARD.T;
   [p.x, p.y, p.face] = RD.night ? BSX.night : BSX.day; CAM.x = p.x; CAM.y = p.y; RD.guards = [];
   if (c.base.rdAm) { for (const id in c.base.rdAm) c.store[id] = (c.store[id] || 0) + c.base.rdAm[id]; delete c.base.rdAm; }   // a reload in the middle of the fight: what the guards had not fired yet
