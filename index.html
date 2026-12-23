@@ -5461,6 +5461,7 @@ function play(m, name, o = {}) { const c = m.clips[name]; if (!c) return false; 
   if (m.cur && m.cur !== a) a.crossFadeFrom(m.cur, o.fade === undefined ? .15 : o.fade, false); a.play(); m.cur = a; m.name = name; return true; }
 function pickP(e, m) { const torch = e.torchT > 0, lamp = e.flash && !torch && e.batt > 0, w = e.weapon, ww = (w === 'shotgun' || w === 'rifle_ak' || w === 'bat') ? w : null; m.wantExtra = torch ? 'torch' : lamp && !(e.aim && WEAP[w].gun) ? 'flashlight' : '';
   if (e.dead) return play(m, 'Death02', { once: 1, fade: .1 }); if (e.grab) return play(m, 'Hit_Chest', { ts: .6 });
+  if (e.act && e.act.name === 'reload' && ww && WEAP[w].gun && gpOn(m)) return play(m, (e.stance !== 'stand' ? 'CrouchIdle_' : 'Idle_') + ww, { fade: .15 });   // v66: the long gun stays in the shoulder, the left hand does the work (grip.js)
   if (e.act) { const nm = ACT_CLIP[e.act.name]; if (nm && m.clips[nm]) { const loop = (e.act.name === 'search' || e.act.name === 'pick'); return play(m, nm, loop ? {} : { once: 1, ts: m.clips[nm].duration / e.act.dur }); } }
   const crouch = e.stance !== 'stand';
   if (e.aim && WEAP[w].gun && !e.stoneMode) { const base = w + '_' + (crouch ? 'crouch' : 'stand') + '_' + (e.aimLvl | 0);
@@ -5487,7 +5488,7 @@ const _v = V3(0, 0, 0), _w = V3(0, 0, 0), _q1 = new THREE.Quaternion(), _q2 = ne
 function barrelOf(id) { CH.barrel = CH.barrel || {}; if (CH.barrel[id]) return CH.barrel[id]; const bb = new THREE.Box3().setFromObject(CH.weapons[id]); let best = 0, ax = V3(0, 1, 0);   // the barrel = the model axis reaching furthest from the grip (origin)
   for (const [i, v] of [[0, 'x'], [1, 'y'], [2, 'z']]) for (const [sg, ext] of [[1, bb.max[v]], [-1, -bb.min[v]]]) if (ext > best) { best = ext; ax = V3(0, 0, 0); ax.setComponent(i, sg); }
   CH.barrel[id] = { ax, len: best }; return CH.barrel[id]; }
-function gunAxis(m) { return barrelOf(m.propId).ax.clone().transformDirection(m.prop.matrixWorld); }
+function gunAxis(m) { return (gpOn(m) ? gpGun(m.propId).b : barrelOf(m.propId).ax).clone().transformDirection(m.prop.matrixWorld); }
 function rotBoneWorld(b, axis, ang) { b.parent.getWorldQuaternion(_q1); _ax.copy(axis).applyQuaternion(_q1.invert()).normalize(); b.quaternion.premultiply(_q2.setFromAxisAngle(_ax, ang)); b.updateMatrixWorld(true); }
 function aimBend(e, m) { m.muzzle = null; if (!(e.aim && WEAP[e.weapon].gun && !e.stoneMode && m.prop && e.aimPitch !== undefined) || e.act || e.dead || e.grab) return;
   m.root.updateMatrixWorld(true); const right = V3(Math.sin(e.face), -Math.cos(e.face), 0), want = clamp(e.aimPitch, -80, 70) * Math.PI / 180, S = ['spine_01', 'spine_02', 'spine_03'].map(n => m.bones[n]).filter(Boolean);
@@ -5515,16 +5516,16 @@ function legLayer(e, m) { const act = e.act && /^(swing|reload|throw)$/.test(e.a
 function legTwist(e, m) { const t = (m.legOff || 0) * (m.legW || 0), pv = m.bones.pelvis, sp = m.bones.spine_01; if (Math.abs(t) < .002 || !pv || !sp) return;
   m.tw = [pv.quaternion.clone(), sp.quaternion.clone()];   // shoot clips have no hip/spine keys: undo the twist next frame or it piles up
   m.root.updateMatrixWorld(true); rotBoneWorld(pv, _up, t); rotBoneWorld(sp, _up, -t); }
-function poseChar(e, kind) { const m = e._m || makeChar(kind, e); zmUndo(m); if (m.tw) { m.bones.pelvis.quaternion.copy(m.tw[0]); m.bones.spine_01.quaternion.copy(m.tw[1]); m.tw = null; }
+function poseChar(e, kind) { const m = e._m || makeChar(kind, e); gripStart(m); zmUndo(m); if (m.tw) { m.bones.pelvis.quaternion.copy(m.tw[0]); m.bones.spine_01.quaternion.copy(m.tw[1]); m.tw = null; }
   e.clip ? play(m, e.clip) : (kind === 'p' ? pickP : pickZ)(e, m); m.mixer.update(M3.dt); if (kind === 'p') legLayer(e, m); else zmBody(e, m);
   const face = kind === 'z' && (e.state === 'down' || e.state === 'rise' || e.state === 'lie') ? (e.downFace || 0) + Math.PI : kind === 'z' ? zmFace(e, m, e.face) : e.face;
   m.root.position.set(e.x, e.y, e.z); m.root.rotation.z = face + Math.PI / 2; m.root.updateMatrixWorld(true);
   // weapon from the clip (its socket matrix comes with the clip), flashlight / torch in the left hand
-  const pr = m.cur && m.cur.getClip().userData && m.cur.getClip().userData.prop, pid = pr ? pr.id : '';
-  if (pid !== m.propId) { if (m.prop) m.prop.parent.remove(m.prop); m.prop = null; m.propId = pid; if (pid && CH.weapons[pid]) { const o = skClone(CH.weapons[pid]); o.matrixAutoUpdate = false; o.matrix.fromArray(pr.m); if (m.w2 && pr.hand !== 'l' && /^(pistol|shotgun|rifle_ak)$/.test(pid)) { const q = o.matrix.elements; q[12] -= .045; q[13] += .02; q[14] -= .035; }   /* v46: the new hands wear no thick glove, so the grip sits inside the fist */ m.bones[pr.hand === 'l' ? 'hand_l' : 'hand_r'].add(o); m.prop = o; } }
+  const pr = m.cur && m.cur.getClip().userData && m.cur.getClip().userData.prop, w2g = kind === 'p' && gpOn(m), pid = pr ? pr.id : w2g ? gripPid(e, m) : '';
+  if (pid !== m.propId || w2g && pid && m.propCar === !!pr) { if (m.prop) m.prop.parent.remove(m.prop); m.prop = m.propC = null; m.propId = pid; m.propCar = !pr; if (pid && CH.weapons[pid]) { const o = skClone(CH.weapons[pid]); o.matrixAutoUpdate = false; o.matrix.fromArray(pr ? pr.m : CH.WM[pid].elements); if (w2g) { if (WEAP[pid].gun) o.matrix.multiply(gpGun(pid).fix); m.propC = o.matrix.clone(); } m.bones[pr && pr.hand === 'l' ? 'hand_l' : 'hand_r'].add(o); m.prop = o; m._al = undefined; } }   // v66: the hands are set to the weapon in grip.js
   if (m.wantExtra !== m.extraId) { if (m.extra) m.extra.parent.remove(m.extra); m.extra = null; m.extraId = m.wantExtra; if (m.wantExtra) { const o = skClone(CH.weapons[m.wantExtra]); SC.add(o); m.extra = o; } }
   if (kind === 'p') { legTwist(e, m); aimBend(e, m); }
-  if (m.extra) { const hl = m.bones.hand_l.getWorldPosition(_v); const f = V3(Math.cos(e.face), Math.sin(e.face), 0);
+  if (!(kind === 'p' && gripPose(e, m)) && m.extra) { const hl = m.bones.hand_l.getWorldPosition(_v); const f = V3(Math.cos(e.face), Math.sin(e.face), 0);
     if (m.extraId === 'torch') { m.extra.quaternion.setFromUnitVectors(V3(0, 1, 0), V3(Math.cos(e.face) * .25, Math.sin(e.face) * .25, 1).normalize()); m.extra.position.copy(hl).add(V3(f.x * .05, f.y * .05, -.06)); }
     else { m.extra.quaternion.setFromUnitVectors(V3(0, 0, -1), V3(f.x, f.y, -.17).normalize()); m.extra.position.copy(hl); }
     m.extra.updateMatrixWorld(true); }
@@ -5536,7 +5537,7 @@ function poseChar(e, kind) { const m = e._m || makeChar(kind, e); zmUndo(m); if 
   m.J3 = J; m.head3 = J.h; m.chest3 = J.c; m.t3 = M3.frame; m.review = !!(m.cur && m.cur.getClip().userData && m.cur.getClip().userData.review); m.clip = m.name; return m; }
 M3.head = e => e._m && e._m.t3 >= M3.frame - 1 ? e._m : null;
 M3.gc = () => { const live = new Set([player].concat(zombies, RUN.raid ? RD.guards.concat(RD.caps || []) : [], WHO.on).map(e => e._m)); for (const m of M3.all.slice()) if (!live.has(m)) { SC.remove(m.root); if (m.extra) SC.remove(m.extra); M3.all.splice(M3.all.indexOf(m), 1); } };
-function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v64 three.js · ' + t; }
+function chStatus(t, err) { const el = document.getElementById('ver'); if (el) el.textContent = 'v66 three.js · ' + t; }
 // ---------------------------------------------------------------- small world things: blood pools, shards, tracers, blood drops, stones, pickups, glints, rain, drip
 const FX = { g: new THREE.Group() }; SC.add(FX.g);
 const MAT_POOL = new THREE.MeshLambertMaterial({ color: 0x460606, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -6021,6 +6022,76 @@ function zmBody(e, m) { if (!zmOn(m) || e.type === 'crawler' || !/^(hunt|investi
   const add = (n, x, y, z) => { const b = m.bones[n]; if (!b) return; T.push([b, b.quaternion.clone()]); b.quaternion.multiply(_zq.setFromEuler(_ze.set(x, y, z))); }, h = q.head;
   add('neck_01', h[0] * .5, h[1] * .5, h[2] * .5 + j * .4); add('Head', h[0] * .5, h[1] * .5 + j, h[2] * .5); add('spine_02', 0, h[1] * -.35, h[2] * .3); add('upperarm_l', q.arm[0], 0, q.arm[1] * .6); add('upperarm_r', q.arm[1], 0, q.arm[0] * .6); }
 function zmFace(e, m, face) { if (!zmOn(m) || e.state === 'dead' || /^(down|rise|lie)$/.test(e.state)) { m.vf = undefined; return face; } if (m.vf === undefined) return m.vf = face; const d = wrapA(face - m.vf), r = (/claw|lunge|grab/.test(e.state) ? 12 : e.state === 'wander' ? 2.6 : 5) * M3.dt; return m.vf = wrapA(m.vf + clamp(d, -r, r)); }
+
+// ---------------------------------------------------------------- v66 GRIP: what people hold sits in their fists (user 2026-12-23 "เห็นไม้เบสบอลลอยอยู่เหนือมือด้วย"; rules 06 ค1-ค5)
+// The clips were made on the first body. On the new bodies (who2.js) the same bone turns leave the hands somewhere else: the bat came out of the
+// wrist, the left hand closed beside the weapon, the flashlight stood across the fist. So on the new bodies the clip only says WHERE THE WEAPON IS
+// and both arms are then set to it, every frame, after the clips, the walking legs and the bend of the aim:
+//   gripStart(m)    undo of the last frame (first thing in poseChar)
+//   gripPid(e, m)   which weapon is in the hand when the clip itself names none (reloading, shoving, stomping: it used to vanish)
+//   gripPose(e, m)  the weapon, the two arms, the wrists and the fingers; then the flashlight or the torch
+//   gripGap(e, m)   for tools/gripshot.js: how far each hand is from its place on the weapon, in cm
+// Looks only: no number of the fight is read or changed here. The old December bodies keep their old way.
+// Frames: a weapon model has the grip at 0, +Y along the grip (little finger to index finger), -Z ahead, +X to the right. A hand bone has +Y wrist to
+// knuckles, +Z little finger to index finger, the palm looks along -X (right hand) or +X (left hand); C = the middle of the closed fist.
+const GRIP = { C: { r: V3(-.029, .079, .002), l: V3(.029, .079, .002) }, W: {}, F: {},
+  rake: { pistol: Math.atan2(1.6, 8.6), shotgun: Math.atan2(3.2, 4.4), rifle_ak: Math.atan2(1.8, 8.2) },   // the grip leans back by this much, so the barrel is NOT the model's -Z (weapons.py: finish(axis=...))
+  bat: { r: .05, l: -.042 } };
+const gpV = b => b.getWorldPosition(V3(0, 0, 0)), gpQ = b => b.getWorldQuaternion(new THREE.Quaternion()), GP_X = V3(1, 0, 0), GP_Y = V3(0, 1, 0);
+const gpOn = m => !!(m.w2 && m.bones.hand_r && m.bones.hand_l);
+// barrel, up and butt of a gun in its own frame, and the turn that puts the true barrel where the clips aim the model's -Z
+function gpGun(id) { if (GRIP.W[id]) return GRIP.W[id]; const a = GRIP.rake[id] || 0, o = CH.weapons[id], b = V3(0, Math.sin(a), -Math.cos(a)), u = V3(0, Math.cos(a), Math.sin(a)), p = V3(0, 0, 0), L = []; let gl = null, hi = 0; o.updateMatrixWorld(true);
+  o.traverse(x => { if (/grip_L/.test(x.name)) gl = x.position.clone(); if (x.isMesh) { const q = x.geometry.attributes.position; for (let i = 0; i < q.count; i++) { p.fromBufferAttribute(q, i).applyMatrix4(x.matrixWorld); L.push(p.clone()); hi = Math.max(hi, p.dot(b)); } } });
+  const lo = Math.min(...L.map(v => v.dot(b))), E = L.filter(v => v.dot(b) < lo + .012), butt = V3(0, 0, 0); E.forEach(v => butt.addScaledVector(v, 1 / E.length)); butt.x = 0;
+  return GRIP.W[id] = { b, u, gl, butt, len: hi, fix: new THREE.Matrix4().makeRotationX(-a) }; }
+function gripStart(m) { if (m.gp) { for (const [b, q] of m.gp) b.quaternion.copy(q); m.gp.clear(); } if (m.prop && m.propC) m.prop.matrix.copy(m.propC); }
+function gripPid(e, m) { const w = e.weapon; if (!gpOn(m) || !e.act || e.dead || !WEAP[w] || e.torchT > 0) return ''; return e.act.name === 'reload' && WEAP[w].gun || /^(shove|stomp)$/.test(e.act.name) && (w !== 'pistol' || m.propId === w) ? w : ''; }
+function gpSet(m, b, q) { if (!m.gp.has(b)) m.gp.set(b, b.quaternion.clone()); b.quaternion.copy(q); b.updateMatrixWorld(true); }
+const gpTurn = (m, b, q) => { const p = gpQ(b.parent); gpSet(m, b, p.clone().invert().multiply(q).multiply(p).multiply(b.quaternion)); };   // q = a turn in the world
+// fingers between open (the body at rest) and the fist of the bat clip; k = how closed, i = the index finger, t = the thumb
+function gpFing(m, s, k, i = k, t = k) { const sx = W2.P.who[m.w2].sex, F = GRIP.F[sx] = GRIP.F[sx] || {}; if (!F.on) { F.on = 1; F.open = {}; F.fist = {}; for (const b of W2.P.sex[sx].bones) F.open[b[0]] = new THREE.Quaternion(...b[3]); for (const c of W2.P.clips[sx].Idle_bat.tracks) { const x = c.name.match(/^((?:thumb|index|middle|ring|pinky)_0\d_[lr])\.quaternion$/); if (x) F.fist[x[1]] = new THREE.Quaternion().fromArray(c.values, 0); } }
+  for (const n in F.fist) if (n.endsWith('_' + s) && m.bones[n]) gpSet(m, m.bones[n], F.open[n].clone().slerp(F.fist[n], n[0] === 'i' ? i : n[0] === 't' ? t : k)); }
+// where a hand goes: g = the point in the middle of the fist, z = little finger to index finger, y = wrist to knuckles (made square to z). All in the world
+function gpHand(m, s, g, z, y) { const Z = z.clone().normalize(), Y = y.clone().addScaledVector(Z, -y.dot(Z)).normalize(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Y.clone().cross(Z), Y, Z)), k = m.bones['hand_' + s].getWorldScale(_w).x; return { q, g: g.clone(), p: g.clone().sub(GRIP.C[s].clone().multiplyScalar(k).applyQuaternion(q)) }; }
+const gpReach = (m, s) => { const U = gpV(m.bones['upperarm_' + s]), F = gpV(m.bones['lowerarm_' + s]), H = gpV(m.bones['hand_' + s]); return { S: U, a: U.distanceTo(F), b: F.distanceTo(H) }; };
+function gpArm(m, s, T, pole) { const U = m.bones['upperarm_' + s], F = m.bones['lowerarm_' + s], H = m.bones['hand_' + s], { S, a, b } = gpReach(m, s), n = T.p.clone().sub(S), d = clamp(n.length(), Math.abs(a - b) + .02, (a + b) * .997); n.normalize(); const P = pole.clone().addScaledVector(n, -pole.dot(n)).normalize(), ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), E = S.clone().addScaledVector(n, a * ca).addScaledVector(P, a * Math.sqrt(1 - ca * ca)), end = S.clone().addScaledVector(n, d), q = new THREE.Quaternion();
+  gpTurn(m, U, q.setFromUnitVectors(gpV(F).sub(S).normalize(), E.clone().sub(S).normalize())); const e = gpV(F); gpTurn(m, F, q.setFromUnitVectors(gpV(H).sub(e).normalize(), end.sub(e).normalize()));
+  // the turn of the wrist along the forearm is shared with the forearm, or the sleeve is wrung at the wrist
+  const rest = GRIP.F[W2.P.who[m.w2].sex].open['hand_' + s], ax = H.position.clone().normalize(), rel = gpQ(F).invert().multiply(T.q).multiply(rest.clone().invert()), v = rel.x * ax.x + rel.y * ax.y + rel.z * ax.z; let tw = 2 * Math.atan2(v, rel.w); tw = wrapA(tw);
+  gpSet(m, F, F.quaternion.clone().multiply(q.setFromAxisAngle(ax, tw * .6))); gpSet(m, H, gpQ(F).invert().multiply(T.q)); }
+// along the forearm, for round things that may turn in the fist: no bend in the wrist that need not be there
+const gpFore = (m, s, g, out, up) => { const { S, a } = gpReach(m, s); return g.clone().sub(S.addScaledVector(up, -a * .85).addScaledVector(out, a * .4)); };
+function gripPose(e, m) { if (!gpOn(m)) return false; m.gp = m.gp || new Map(); const c = Math.cos(e.face), s = Math.sin(e.face), fw = V3(c, s, 0), rt = V3(s, -c, 0), up = V3(0, 0, 1), lf = rt.clone().negate(), pr = up.clone().negate().addScaledVector(rt, .5).addScaledVector(fw, -.25), pl = up.clone().negate().addScaledVector(lf, .4).addScaledVector(fw, -.1), id = m.prop ? m.propId : '', lamp = m.extra && m.extraId === 'flashlight', torch = m.extra && m.extraId === 'torch'; m.gT = {}; let R = null, L = null, lampOn = null;
+  if (id) { const own = !!m.propC && !m.propCar, long = id === 'shotgun' || id === 'rifle_ak', G = id === 'bat' ? null : gpGun(id), dir = (v, q) => v.clone().applyQuaternion(q); gpFing(m, 'r', id === 'bat' ? .86 : .9, id === 'bat' ? .86 : .5, .9);
+    if (!own) { // one hand: the weapon hangs in the right fist while the arms do something else
+      const H = m.bones.hand_r, g = id === 'bat' ? V3(0, GRIP.bat.r, 0) : V3(0, 0, 0); m.prop.matrix.makeBasis(V3(1, 0, 0), V3(0, 0, 1), V3(0, -1, 0)).setPosition(GRIP.C.r.clone().sub(g.applyMatrix4(new THREE.Matrix4().makeBasis(V3(1, 0, 0), V3(0, 0, 1), V3(0, -1, 0))))); H.updateMatrixWorld(true); m.gT.r = [m.bones.hand_r, 'r', V3(0, id === 'bat' ? GRIP.bat.r : 0, 0)]; if (id === 'pistol' && e.act && e.act.name === 'reload') gpFing(m, 'l', .55); }
+    else { m.root.updateMatrixWorld(true); const M = m.prop.matrixWorld, p = V3(0, 0, 0), q = new THREE.Quaternion(), sc = V3(1, 1, 1); M.decompose(p, q, sc); const at = v => v.clone().applyQuaternion(q).add(p);
+      if (id === 'bat') { // at rest the bat lies outside the right shoulder and the head, never through them; a swing goes where the clip goes
+        m.gpB = clamp((m.gpB ?? 1) + (e.act ? -1 : 1) * M3.dt * 5, 0, 1); const S = gpV(m.bones.upperarm_r), ah = .27 - at(V3(0, GRIP.bat.r, 0)).sub(S).dot(fw); if (ah > 0) p.addScaledVector(fw, ah * m.gpB); const ax = dir(GP_Y, q), g0 = at(V3(0, GRIP.bat.r, 0)), oo = rt.clone().addScaledVector(up, .6); for (const [n, r, z] of [['upperarm_r', .135, 0], ['Head', .16, .07]]) { const v = gpV(m.bones[n]).add(V3(0, 0, z)).sub(g0), d = v.length(); v.normalize(); const o = oo.clone().addScaledVector(v, -oo.dot(v)).normalize(), has = Math.asin(clamp(ax.dot(o), -1, 1)), need = Math.asin(clamp(r / d, 0, 1)); if (d < .85 && ax.dot(v) > 0 && has < need) { const t = new THREE.Quaternion().setFromAxisAngle(v.clone().cross(o).normalize(), (need - has) * m.gpB); ax.applyQuaternion(t); q.premultiply(t); p.copy(g0).sub(V3(0, GRIP.bat.r, 0).applyQuaternion(q)); } } }
+      if (long) { const kick = m.name.startsWith('Shoot_') ? clamp(1 - m.cur.time / .2, 0, 1) * .035 : 0, S = gpV(m.bones.upperarm_r); p.copy(S).addScaledVector(fw, .075).addScaledVector(lf, .035).addScaledVector(up, -.035).addScaledVector(dir(G.b, q), -kick); const hd = p.clone().sub(gpV(m.bones.Head)).dot(rt), min = e.aim ? .095 : .125; if (hd < min) p.addScaledVector(rt, min - hd); p.sub(dir(G.butt, q)); }   // the butt stays in the shoulder (06 ค2)
+      if (id === 'pistol') { const n = .36 - p.clone().sub(gpV(m.bones.Head)).dot(fw); if (n > 0) p.addScaledVector(fw, n); }   // crouching: at arm's length, not at the mouth
+      const two = !lamp && !torch || long, rel = e.act && e.act.name === 'reload' ? clamp(e.act.t / e.act.dur, 0, 1) : -1;
+      const plan = () => { if (id === 'bat') { const ax = dir(GP_Y, q), gr = at(V3(0, two ? GRIP.bat.r : GRIP.bat.r - .05, 0)), gl = at(V3(0, GRIP.bat.l, 0)); R = gpHand(m, 'r', gr, ax, gpFore(m, 'r', gr, rt, up)); L = two ? gpHand(m, 'l', gl, ax, gpFore(m, 'l', gl, lf, up)) : null; return; }
+        R = gpHand(m, 'r', at(V3(0, -.012, .004)), dir(GP_Y, q), dir(V3(0, 0, -1), q)); L = null; const b = dir(G.b, q), u = dir(G.u, q), x = dir(GP_X, q);
+        if (id === 'pistol') { if (two) L = gpHand(m, 'l', at(V3(-.016, -.03, -.022)), u, b.clone().multiplyScalar(.8).addScaledVector(x, .6)); return; }
+        const y = b.clone().multiplyScalar(.6).addScaledVector(x, .8).addScaledVector(u, .1), z = u.clone().cross(y), T = k => gpHand(m, 'l', at(G.gl.clone().addScaledVector(G.b, -k).addScaledVector(G.u, -.004)), z, y), { S, a, b: f } = gpReach(m, 'l'); let k = 0; L = T(0); while (k < .1 && L.p.distanceTo(S) > (a + f) * .97) L = T(k += .01); };   // the left hand slides back along the fore-end until the arm reaches it
+      plan(); for (let i = 0; i < 4; i++) { let far = 0; for (const [sd, H] of [['r', R], ['l', L]]) if (H) { const { S, a, b } = gpReach(m, sd), d = S.sub(H.p), o = d.length() - (a + b) * .985; if (o > .001) { p.addScaledVector(d.normalize(), o * 1.05); far = 1; } } if (!far) break; plan(); }   // arms too short: the weapon comes closer
+      if (rel >= 0 && long) { // reload: from the fore-end to the belt and back up to the magazine, then home
+        const belt = gpV(m.bones.pelvis).addScaledVector(lf, .17).addScaledVector(fw, .1).addScaledVector(up, .05), b = dir(G.b, q), u = dir(G.u, q), x = dir(GP_X, q), mg = id === 'shotgun' ? at(G.gl.clone().multiplyScalar(.55)).addScaledVector(u, -.035) : at(V3(0, 0, 0)).addScaledVector(b, .165).addScaledVector(u, -.085), A = [L, gpHand(m, 'l', belt, fw, up.clone().multiplyScalar(-1).addScaledVector(fw, .3)), id === 'shotgun' ? gpHand(m, 'l', mg, b, u.clone().multiplyScalar(.6).addScaledVector(x, .8)) : gpHand(m, 'l', mg, u.clone().addScaledVector(b, -.25), b.clone().addScaledVector(x, .35))], K = id === 'shotgun' ? [[0, 0], [.14, 1], [.28, 2], [.42, 1], [.56, 2], [.7, 1], [.84, 2], [1, 0]] : [[0, 0], [.15, 2], [.38, 1], [.68, 2], [.8, 2], [1, 0]]; let i = 0; while (i < K.length - 2 && rel > K[i + 1][0]) i++; const f = clamp((rel - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), h = f * f * (3 - 2 * f), P = A[K[i][1]], N = A[K[i + 1][1]];
+        L = { p: P.p.clone().lerp(N.p, h), q: P.q.clone().slerp(N.q, h), g: P.g.clone().lerp(N.g, h) }; m.gT.busy = 1; }
+      if (L) gpFing(m, 'l', id === 'bat' ? .86 : id === 'pistol' ? .7 : .62, undefined, id === 'pistol' ? .5 : undefined);
+      const H = m.bones.hand_r; m.prop.matrix.compose(R.p, R.q, H.getWorldScale(V3(0, 0, 0))).invert().multiply(new THREE.Matrix4().compose(p, q, sc)); m.gT.w = 1; if (lamp && long) lampOn = G; } }   // a long gun and the flashlight: held along the fore-end
+  if (m.extra && !lampOn) { let g, ax; if (torch) { ax = V3(fw.x * .25, fw.y * .25, 1).normalize(); g = GRIP.C.l.clone().applyMatrix4(m.bones.hand_l.matrixWorld); }
+    else { const { S, a, b } = gpReach(m, 'l'), sw = clamp(gpV(m.bones.calf_r).sub(gpV(m.bones.calf_l)).dot(fw), -.3, .3) * .12; ax = V3(fw.x, fw.y, -.17).normalize(); g = S.addScaledVector(up, -(a + b) * .62).addScaledVector(fw, (a + b) * .58 + sw).addScaledVector(lf, .03); }   // beam ahead and a little down (05 ง8), the lamp beside the hip
+    L = gpHand(m, 'l', g, ax, torch ? fw.clone().addScaledVector(rt, .35) : gpFore(m, 'l', g, lf, up)); L.ax = ax; gpFing(m, 'l', .8); }
+  // the arms. When what they hold changes (gun up, reload, shove, lamp on) both hands glide from where they were, in a fifth of a second
+  const key = [id, m.propCar, m.extraId, e.act && e.act.name === 'reload'].join(), I = m.root.matrixWorld.clone().invert(), rq = gpQ(m.root), ri = rq.clone().invert(); if (key !== m.gpK) { m.gpM = m.gpK === undefined || !m.gpO ? 1 : 0; m.gpF = m.gpO; m.gpK = key; } m.gpM = Math.min(1, m.gpM + M3.dt / .2); const h = m.gpM * m.gpM * (3 - 2 * m.gpM); m.gpO = {};
+  for (const [sd, T0, po] of [['r', R, pr], ['l', L, pl]]) { const H = m.bones['hand_' + sd]; let T = T0; if (h < 1) { const F = m.gpF[sd], t = T0 || { p: gpV(H), q: gpQ(H) }; T = { p: F.p.clone().applyMatrix4(m.root.matrixWorld).lerp(t.p, h), q: rq.clone().multiply(F.q).slerp(t.q, h) }; m.gT.busy = 1; } if (T) gpArm(m, sd, T, po); if (T0) m.gT[sd] = [H, sd, T0.g]; m.gpO[sd] = { p: gpV(H).applyMatrix4(I), q: ri.clone().multiply(gpQ(H)) }; }
+  if (m.prop) { m.bones.hand_r.updateMatrixWorld(true); if (m.muzzle && id && id !== 'bat') { const G = gpGun(id), a = G.b.clone().multiplyScalar(G.len).applyMatrix4(m.prop.matrixWorld); m.muzzle = [a.x, a.y, a.z]; } }
+  if (m.extra) { const q = new THREE.Quaternion(); if (lampOn) { const W = m.prop.matrixWorld, b = lampOn.b.clone().transformDirection(W); m.extra.quaternion.setFromUnitVectors(GP_Y, b); m.extra.position.copy(lampOn.gl).addScaledVector(GP_X, -.034).applyMatrix4(W).addScaledVector(b, .05); }
+    else { const H = m.bones.hand_l; m.extra.position.copy(GRIP.C.l).applyMatrix4(H.matrixWorld); m.extra.quaternion.setFromUnitVectors(GP_Y, V3(0, 0, 1).applyQuaternion(gpQ(H, q))); } m.extra.updateMatrixWorld(true); }
+  return true; }
+function gripGap(e, m) { if (!m.gT) return ''; m.root.updateMatrixWorld(true); const o = []; for (const s of ['r', 'l']) { const t = m.gT[s]; if (!t) continue; const c = GRIP.C[s].clone().applyMatrix4(t[0].matrixWorld), g = s === 'r' && !m.gT.w ? t[2].clone().applyMatrix4(m.prop.matrixWorld) : t[2]; o.push(s + '=' + (c.distanceTo(g) * 100).toFixed(1) + 'cm'); } return o.join(' '); }
 
 // ---------------------------------------------------------------- v38: who is who (user 2026-12-22 "ชื่อผู้หญิงแต่ตัวละครชาย แถมชุดเดียวกัน ไม่เห็นเอาอะไรที่ทำแล้วมาใช้เลย")
 // Until v37 every human was the player's model with tinted clothes. Now each name has a body (woman / man), hair, beard, skin and outfit of
